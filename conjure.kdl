@@ -19,9 +19,7 @@ project {
       ld_flags "-fsanitize=address,undefined,leak" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -static-libasan                  
 
       tests {
-        main {
-          src "src/testing/htils"
-        } 
+        tests_src "src/testing/htils"
       }
     }
 
