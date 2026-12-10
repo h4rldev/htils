@@ -427,6 +427,25 @@ HTILS_TEST(string_split) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(string_split_blanks) {
+  string **strs = {0};
+  da_new(arena, strs, 1);
+
+  string *str1 = string_from_cstr(arena, "\na\n\nb\n\n");
+  u64 len = string_split(str1, '\n', &strs, arena);
+  HTILS_TEST_ASSERT(len == 2, "Blank lines were not skipped.");
+  HTILS_TEST_ASSERT(da_len(strs) == 2, "Dynamic array length is not 2.");
+
+  HTILS_TEST_ASSERT(strs[0]->len == 1, "First line length is not 1.");
+  HTILS_TEST_ASSERT(memcmp(strs[0]->base, "a", 1) == 0,
+                    "First line is not 'a'.");
+  HTILS_TEST_ASSERT(strs[1]->len == 1, "Second line length is not 1.");
+  HTILS_TEST_ASSERT(memcmp(strs[1]->base, "b", 1) == 0,
+                    "Second line is not 'b'.");
+
+  return HTILS_TEST_PASS;
+}
+
 //
 //
 //
@@ -1361,6 +1380,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(da_clear);
 
   HTILS_TEST_RUN(string_split);
+  HTILS_TEST_RUN(string_split_blanks);
 
 #ifndef HTILS_THREAD_SAFE
 

@@ -207,8 +207,8 @@ u64 string_split(string *src, u8 delim, string ***darray, arena_t *arena) {
 
         da_append(arena, *darray, slice);
         count++;
-        start = p + 1;
       }
+      start = p + 1;
     }
   }
 
