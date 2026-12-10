@@ -3,8 +3,6 @@
 
 /***********************************/
 
-#include <htils/basictypes.h>
-
 #include <htils/arena.h>
 #include <htils/basictypes.h>
 #include <htils/string.h>
@@ -13,71 +11,44 @@
 
 /**
  * @brief The state of a stringmap entry.
- *
- * @var EMPTY
- * The entry is empty.
- * @var OCCUPIED
- * The entry is occupied.
- * @var DEAD
- * The entry is dead.
  */
 typedef enum stringmap_entry_state {
-  EMPTY,
-  OCCUPIED,
-  DEAD,
+  EMPTY,    /**< The entry is empty. */
+  OCCUPIED, /**< The entry is occupied. */
+  DEAD,     /**< The entry is dead. */
 } stringmap_entry_state_t;
 
 /**
  * @brief The result of a stringmap operation.
- *
- * @var CREATED
- * The entry was created.
- * @var UPDATED
- * The entry was updated.
- * @var NOT_FOUND
- * The entry was not found.
- * @var KILLED
- * The entry was killed.
  */
 typedef enum stringmap_result {
-  CREATED,
-  UPDATED,
+  CREATED, /**< The entry was created. */
+  UPDATED, /**< The entry was updated. */
 
-  NOT_FOUND,
-  KILLED,
+  NOT_FOUND, /**< The entry was not found. */
+  KILLED,    /**< The entry was killed. */
 } stringmap_result_t;
 
 /**
  * @brief A stringmap entry.
- *
- * @param key The key of the entry.
- * @param value The value of the entry.
- * @param vsize The size of the value.
- * @param state The state of the entry.
  */
 typedef struct stringmap_entry {
-  string *key;
-  void *value;
-  u64 vsize;
-  enum stringmap_entry_state state;
+  string *key;                      /**< The key of the entry. */
+  void *value;                      /**< The value of the entry. */
+  u64 vsize;                        /**< The size of the value. */
+  enum stringmap_entry_state state; /**< The state of the entry. */
 } stringmap_entry_t;
 
 /**
  * @brief A stringmap.
- *
- * @param arena The \ref arena to allocate from.
- * @param entries The entries of the \ref stringmap.
- * @param capacity The capacity of the \ref stringmap.
- * @param count The amount of entries in the \ref stringmap.
- * @param dead_entries The amount of dead entries of the \ref stringmap.
  */
 typedef struct stringmap {
-  arena_t *arena;
-  stringmap_entry_t *entries;
+  arena_t *arena;             /**< The \ref arena to allocate from. */
+  stringmap_entry_t *entries; /**< The entries of the \ref stringmap. */
 
-  u64 capacity;
-  u64 count;
-  u64 dead_entries;
+  u64 capacity;     /**< The capacity of the \ref stringmap. */
+  u64 count;        /**< The number of entries in the \ref stringmap. */
+  u64 dead_entries; /**< The number of dead entries. */
 } stringmap_t;
 
 /** Optionally use a nullable type for stringmaps. */
@@ -86,18 +57,17 @@ typedef stringmap_t stringmap_nullable_t;
 #endif
 
 /**
- * @brief Initializes a new stringmap.
+ * @brief Initializes a new \ref stringmap.
  *
- * @details With the @c capacity, and @c arena, if the
- * given capacity is 0, it will use the built in default capacity, which is
- * `16`.
- *
- * @param arena The \ref arena to allocate from.
- * @param capacity The capacity of the \ref stringmap.
+ * @details Allocates the entry table with @c capacity entries; a @c capacity
+ * of 0 uses the default of `16`.
  *
  * @pre @c arena must be valid and cannot be `null`.
  *
- * @return A pointer to the new stringmap.
+ * @param arena The \ref arena to allocate from.
+ * @param capacity The initial number of entries for the \ref stringmap.
+ *
+ * @return A pointer to the new \ref stringmap.
  */
 stringmap_t *sm_new(arena_t *arena, const u64 capacity);
 
@@ -106,26 +76,25 @@ stringmap_t *sm_new(arena_t *arena, const u64 capacity);
 //
 
 /**
- * @brief Insert @c key and @c value into the \ref stringmap.
+ * @brief Inserts @c key and @c value into the \ref stringmap.
  *
- * @details Hashes and duplicates the key and sets the value, if the key already
- * exists, it will be updated, if the capacity is too small, it will be
- * automatically grown.
+ * @details Hashes the key, duplicates it into the map, and copies @c vsize
+ * bytes from @c value. An existing key is updated, and the table grows once
+ * three quarters of its entries are occupied or dead.
  *
- * @note This function is not meant to be run directly, and is called by the
- * \ref sm_insert() macro.
+ * @note This function is not meant to be called directly; use the \ref
+ * sm_insert() macro.
+ *
+ * @pre
+ * - @c map, @c key, and @c value must be valid and cannot be `null`.
+ * - @c key must not be empty.
  *
  * @param map The \ref stringmap to insert into.
  * @param key The key to insert.
- * @param value The value to associate with the key.
- * @param vsize The size of the value.
+ * @param value The value to copy into the \ref stringmap.
+ * @param vsize The size of @c value in bytes.
  *
- * @pre
- * - @c map and @c key must be valid and cannot be `null`.
- * - @c value can't be `null`, as it would lead to a null dereference.
- *
- * @return The result of the insert (which will be either CREATED or UPDATED in
- * this case).
+ * @return \ref CREATED for a new key, or \ref UPDATED for an existing one.
  */
 stringmap_result_t __sm_insert(stringmap_t *map, const string *key,
                                const void *value, u64 vsize);
@@ -138,18 +107,20 @@ stringmap_result_t __sm_insert(stringmap_t *map, const string *key,
 //
 
 /**
- * @brief Remove the entry at @c key from the \ref stringmap.
+ * @brief Removes the entry at @c key from the \ref stringmap.
  *
- * @details Marks an entry as DEAD, if the key doesn't exist, it will
- * return NOT_FOUND, otherwise it will return KILLED.
+ * @details Marks the entry DEAD so probes continue past it, and frees the slot
+ * for reuse.
+ *
+ * @pre
+ * - @c map and @c key must be valid and cannot be `null`.
+ * - @c key must not be empty.
  *
  * @param map The \ref stringmap to remove from.
  * @param key The key to remove.
  *
- * @pre @c map and @c key must be valid and cannot be `null`.
- *
- * @return The result of the remove (which will be either KILLED or NOT_FOUND in
- * this case).
+ * @return \ref KILLED when the key was found, or \ref NOT_FOUND when it was
+ * not.
  */
 stringmap_result_t sm_kill(stringmap_t *map, const string *key);
 
@@ -158,19 +129,20 @@ stringmap_result_t sm_kill(stringmap_t *map, const string *key);
 //
 
 /**
- * @brief Get a value from the \ref stringmap.
+ * @brief Gets the value at @c key from the \ref stringmap.
  *
- * @details Returns the value stored at @c key, or `null` if the key is absent
- * or the entry is dead.
+ * @details Returns the stored value, or `null` when the key is absent or the
+ * entry is dead.
+ *
+ * @pre
+ * - @c map and @c key must be valid and cannot be `null`.
+ * - @c key must not be empty.
  *
  * @param map The \ref stringmap to get from.
  * @param key The key to get.
  *
- * @pre @c map and @c key must be valid and cannot be `null`.
- *
- * @return The value associated with the key, or null if it doesn't exist or is
- * dead.
+ * @return The value associated with @c key, or `null` when it is absent.
  */
 void *sm_get(stringmap_t *map, const string *key);
 
-#endif // !HTILS_stringmap_H
+#endif // !HTILS_STRINGMAP_H

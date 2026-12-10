@@ -13,15 +13,17 @@
 #define DEFAULT_CAPACITY 16
 
 /**
- * @brief Hash a key into an index.
+ * @brief Hashes @c key into an index.
  *
- * @details Hashes a key into an index, using the FNV-1a algorithm.
+ * @details Uses the FNV-1a algorithm.
+ *
+ * @pre
+ * - @c key must be valid and cannot be `null`.
+ * - @c key must not be empty.
  *
  * @param key The key to hash.
  *
- * @pre @c key must be valid and cannot be `null`.
- *
- * @return The hash generated from the key.
+ * @return The FNV-1a hash of @c key.
  */
 static u64 hash_key(const string *key) {
   htils_assert(key != null && "Key cannot be null.");
@@ -42,19 +44,21 @@ static u64 hash_key(const string *key) {
 //
 
 /**
- * @brief Inserts a key-value pair into the stringmap directly.
+ * @brief Inserts a key-value pair into the \ref stringmap directly.
  *
- * @details By first hashing the key, then iterating through the entries.
- *
- * @param map The stringmap to insert into.
- * @param key The key to insert.
- * @param value The value to insert.
- * @param vsize The size of the value.
+ * @details Hashes the key and probes forward to the first non-occupied entry,
+ * then fills it. Does not look for an existing key and does not update the
+ * dead-entry count; the callers handle both.
  *
  * @pre
- *  - @c map, @c key, and @c value must be valid and cannot be `null`.
- *  - @c vsize must be greater than 0 and the explicit size of the value, since
- * @c value is a void * it has to be provided.
+ * - @c map, @c key, and @c value must be valid and cannot be `null`.
+ * - @c vsize must be greater than 0 and is the explicit size of @c value,
+ *   which is a `void *` and so carries no size of its own.
+ *
+ * @param map The \ref stringmap to insert into.
+ * @param key The key to insert.
+ * @param value The value to insert.
+ * @param vsize The size of @c value in bytes.
  */
 static void sm_insert_direct(stringmap_t *map, const string *key, void *value,
                              u64 vsize) {
@@ -78,14 +82,15 @@ static void sm_insert_direct(stringmap_t *map, const string *key, void *value,
 //
 
 /**
- * @brief Grow a stringmap if it's too small.
+ * @brief Grows a \ref stringmap when it is too small.
  *
- * @details By doubling the capacity, allocating a new block using \ref
- * arena_alloc(), and copying over all occupied entries.
- *
- * @param map The stringmap to grow.
+ * @details Doubles the capacity, allocates a new entry table with \ref
+ * arena_alloc_zeroed(), reinserts every occupied entry, and resets the dead
+ * count.
  *
  * @pre @c map must be valid and cannot be `null`.
+ *
+ * @param map The \ref stringmap to grow.
  */
 static void sm_grow(stringmap_t *map) {
   htils_assert(map && "stringmap cannot be null.");
@@ -214,6 +219,7 @@ stringmap_result_t sm_kill(stringmap_t *map, const string *key) {
       }
       break;
     }
+    idx = (idx + 1) % map->capacity;
   }
 
   return NOT_FOUND;
@@ -231,8 +237,10 @@ void *sm_get(stringmap_t *map, const string *key) {
     stringmap_entry_t *entry = &map->entries[idx];
     switch (entry->state) {
     case EMPTY:
-    case DEAD:
       return null;
+
+    case DEAD:
+      break;
 
     case OCCUPIED:
       if (stringcmp(entry->key, key))

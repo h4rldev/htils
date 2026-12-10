@@ -20,7 +20,7 @@
 /** @internal */
 #define COLOR_RESET "\x1b[0m"
 
-/** @brief Fail the test with @c msg when @c cond is false. */
+/** @brief Fails the test with @c msg when @c cond is false. */
 #define HTILS_TEST_ASSERT(cond, msg)                                           \
   do {                                                                         \
     if (!(cond)) {                                                             \
@@ -35,7 +35,7 @@
 //
 
 /**
- * @brief Declare a test.
+ * @brief Declares a test.
  *
  * @details Expands to a `static` function `htils_test_<name>` taking an
  * \ref arena and returning its result (\ref HTILS_TEST_PASS, or a failure
@@ -48,11 +48,11 @@
 //
 
 /**
- * @brief Run a declared test.
+ * @brief Runs a declared test.
  *
  * @details Runs @c name in a fresh temporary arena, printing PASS, FAIL, or
- * SKIPPED. Expects the surrounding runner to have `arena`, `test_count`,
- * `skips`, and `failures` in scope, and is meant to be paired with
+ * SKIPPED. Expects the surrounding runner to have @c arena, @c test_count,
+ * @c skips, and @c failures in scope, and is meant to be paired with
  * \ref HTILS_TEST_RESULT().
  */
 #define HTILS_TEST_RUN(name)                                                   \
@@ -81,8 +81,12 @@
 //
 //
 
-/** Handle the test results, prints the results and returns 0 if all tests pass,
- * returns 1 if any test fails. */
+/**
+ * @brief Handles the test results.
+ *
+ * @details Prints the totals and returns 0 when every test passed, or 1 when
+ * any failed.
+ */
 #define HTILS_TEST_RESULT()                                                    \
   do {                                                                         \
     if (failures > 0) {                                                        \
@@ -111,7 +115,7 @@
 //
 //
 
-/** @brief Return this from a test to mark it skipped. */
+/** @brief Return value for a skipped test. */
 #define HTILS_TEST_SKIP "@"
 
 #endif // !HTILS_TEST_H

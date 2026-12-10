@@ -108,6 +108,18 @@ HTILS_TEST(string_to_cstr) {
   HTILS_TEST_ASSERT(memcmp(string_to_cstr(str), "meow", 4) == 0,
                     "string is not 'meow', when it was expected.");
 
+  // 14 + 2 bytes fill one aligned arena block, so the next allocation starts
+  // exactly at dest->base[dest->len].
+  string *dest = string_from_cstr(arena, "0123456789abcd");
+  string *src = string_from_cstr(arena, "ef");
+  string_concat(arena, dest, src);
+
+  u8 *after = arena_alloc(arena, u8, 1);
+  after[0] = 'Z';
+  string_to_cstr(dest);
+  HTILS_TEST_ASSERT(after[0] == 'Z',
+                    "string_to_cstr wrote past the string's buffer.");
+
   return HTILS_TEST_PASS;
 }
 
@@ -270,6 +282,18 @@ HTILS_TEST(string_trim_right) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(string_trim_all_whitespace) {
+  string *str1 = string_from_cstr(arena, "   ");
+  HTILS_TEST_ASSERT(str1, "String is null.");
+  HTILS_TEST_ASSERT(str1->len == 3, "String length is not 3.");
+
+  string_trim(str1);
+
+  HTILS_TEST_ASSERT(str1->len == 0, "String was not trimmed to empty.");
+
+  return HTILS_TEST_PASS;
+}
+
 HTILS_TEST(string_findc) {
   string *str1 = string_from_cstr(arena, "meow");
   HTILS_TEST_ASSERT(str1, "String is null.");
@@ -302,6 +326,9 @@ HTILS_TEST(string_find_sstr) {
   HTILS_TEST_ASSERT(index == -1, "String was found.");
 
   index = string_find_sstr(str1, string_from_cstr(arena, "q"));
+  HTILS_TEST_ASSERT(index == -1, "String was found.");
+
+  index = string_find_sstr(str1, string_from_cstr(arena, "meows"));
   HTILS_TEST_ASSERT(index == -1, "String was found.");
 
   return HTILS_TEST_PASS;
@@ -463,6 +490,14 @@ HTILS_TEST(arena_alloc) {
   u8 *new = arena_alloc(arena, u8, 4);
   HTILS_TEST_ASSERT(new, "Failed to allocate memory.");
 
+  arena_t *commit_arena = arena_new(GiB(1), KiB(128));
+  for (u32 i = 0; i < 8; i++)
+    (void)arena_alloc(commit_arena, u8, KiB(128));
+  HTILS_TEST_ASSERT(commit_arena->commit_pos - commit_arena->pos <=
+                        commit_arena->committed,
+                    "Arena committed more than one chunk past its position.");
+  arena_free(commit_arena);
+
   return HTILS_TEST_PASS;
 }
 
@@ -569,6 +604,16 @@ HTILS_TEST(arena_alloc_atomic) {
   HTILS_TEST_ASSERT(new, "Failed to allocate memory.");
 
   arena_free(new_arena);
+
+  arena_t *commit_arena = arena_new(GiB(1), KiB(128));
+  for (u32 i = 0; i < 8; i++)
+    (void)arena_alloc(commit_arena, u8, KiB(128));
+  HTILS_TEST_ASSERT(commit_arena->commit_pos - commit_arena->pos <=
+                        commit_arena->committed,
+                    "Atomic arena committed more than one chunk past its "
+                    "position.");
+
+  arena_free(commit_arena);
   return HTILS_TEST_PASS;
 }
 
@@ -679,6 +724,14 @@ HTILS_TEST(worker_spawn_join) {
                     "worker still running after join");
   HTILS_TEST_ASSERT(atomic_load(&c.ticks) == 5,
                     "single-shot didn't run 5 times");
+  return NULL;
+}
+
+HTILS_TEST(worker_join_not_started) {
+  htils_worker_t slot = {0};
+
+  htils_worker_join(&slot);
+
   return NULL;
 }
 
@@ -821,6 +874,33 @@ HTILS_TEST(stringmap_get) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(stringmap_get_after_kill) {
+  stringmap_t *map = sm_new(arena, 16);
+
+  string *collide_a = string_from_cstr(arena, "ka8");
+  string *collide_b = string_from_cstr(arena, "kb1");
+  string *val_a = string_from_cstr(arena, "a");
+  string *val_b = string_from_cstr(arena, "b");
+
+  // At capacity 16 these two keys hash to the same slot, so killing the
+  // first leaves a tombstone in front of the second.
+  sm_insert(map, collide_a, val_a);
+  sm_insert(map, collide_b, val_b);
+  sm_kill(map, collide_a);
+
+  string *got = sm_get(map, collide_b);
+  HTILS_TEST_ASSERT(got, "Value behind a tombstone was lost.");
+  HTILS_TEST_ASSERT(got->len == 1 && got->base[0] == 'b',
+                    "Value behind a tombstone is wrong.");
+
+  // collide_b sits one slot past its hash, so kill has to walk the probe.
+  HTILS_TEST_ASSERT(sm_kill(map, collide_b) == KILLED,
+                    "Kill cannot find a key past its hash slot.");
+  HTILS_TEST_ASSERT(map->count == 0, "Stringmap count is not 0 after kills.");
+
+  return HTILS_TEST_PASS;
+}
+
 //
 //
 //
@@ -847,6 +927,10 @@ HTILS_TEST(path_basename) {
   HTILS_TEST_ASSERT(basename->len > 0, "Basename length is 0.");
   HTILS_TEST_ASSERT(memcmp(basename->base, "main.c", 6) == 0,
                     "Failed to extract basename.");
+
+  string *root = string_from_cstr(arena, "/");
+  HTILS_TEST_ASSERT(path_basename(arena, root) == null,
+                    "Basename of a root path is not null.");
 
   return HTILS_TEST_PASS;
 }
@@ -889,6 +973,10 @@ HTILS_TEST(path_stem) {
   HTILS_TEST_ASSERT(stem->len > 0, "Stem length is 0.");
   HTILS_TEST_ASSERT(memcmp(stem->base, "main.c", 6) == 0,
                     "Failed to extract stem.");
+
+  string *root = string_from_cstr(arena, "/");
+  HTILS_TEST_ASSERT(path_stem(arena, root) == null,
+                    "Stem of a root path is not null.");
 
   return HTILS_TEST_PASS;
 }
@@ -1048,6 +1136,31 @@ HTILS_TEST(read_file) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(read_file_empty) {
+  FILE *stream = fopen("./src/testing/htils/empty.txt", "wb");
+  HTILS_TEST_ASSERT(stream, "Failed to create empty file.");
+  fclose(stream);
+
+  string *path = HTILS_STR("./src/testing/htils/empty.txt");
+  string *contents = read_file(arena, path);
+  HTILS_TEST_ASSERT(!contents, "Empty file didn't return null.");
+
+  stream = fopen("./src/testing/htils/empty.txt", "rb");
+  HTILS_TEST_ASSERT(stream, "Failed to open empty file.");
+
+  string *from_stream = read_file_from_stream(arena, stream);
+  HTILS_TEST_ASSERT(!from_stream, "Empty stream didn't return null.");
+  fclose(stream);
+
+  i32 amount = htils_dotenv_load(arena, path);
+  HTILS_TEST_ASSERT(amount == 0, "Empty dotenv file did not return 0.");
+
+  b32 removed = path_remove(path);
+  HTILS_TEST_ASSERT(removed, "Failed to remove empty file.");
+
+  return HTILS_TEST_PASS;
+}
+
 HTILS_TEST(read_file_from_stream_bytes) {
   string *path = string_from_cstr(arena, "./src/testing/htils/main.c");
 
@@ -1173,6 +1286,28 @@ HTILS_TEST(dotenv_load) {
                     "EGG is not 'test'");
   HTILS_TEST_ASSERT(stringcmp(HTILS_STR("test2"), HTILS_STR(getenv("EGG2"))),
                     "EGG2 is not 'test2'");
+  b32 removed = path_remove(HTILS_STR("./src/testing/htils/gum.env"));
+  HTILS_TEST_ASSERT(removed, "Failed to remove file.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(dotenv_empty_value) {
+  string *contents =
+      string_from_cstr(arena, "EMPTY=\nQUOTED=\"\"\nSPACE=   \n   =skip\n");
+  u64 written =
+      write_to_file(HTILS_STR("./src/testing/htils/gum.env"), contents);
+  HTILS_TEST_ASSERT(written == contents->len, "Failed to write to file.");
+
+  i32 amount = htils_dotenv_load(arena, HTILS_STR("./src/testing/htils"));
+  HTILS_TEST_ASSERT(amount == 3, "Failed to load empty dotenv values.");
+  HTILS_TEST_ASSERT(getenv("EMPTY") && getenv("EMPTY")[0] == '\0',
+                    "EMPTY is not empty.");
+  HTILS_TEST_ASSERT(getenv("QUOTED") && getenv("QUOTED")[0] == '\0',
+                    "QUOTED is not empty.");
+  HTILS_TEST_ASSERT(getenv("SPACE") && getenv("SPACE")[0] == '\0',
+                    "SPACE is not empty.");
+
   b32 removed = path_remove(HTILS_STR("./src/testing/htils/gum.env"));
   HTILS_TEST_ASSERT(removed, "Failed to remove file.");
 
@@ -1370,6 +1505,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(string_trim);
   HTILS_TEST_RUN(string_trim_left);
   HTILS_TEST_RUN(string_trim_right);
+  HTILS_TEST_RUN(string_trim_all_whitespace);
   HTILS_TEST_RUN(string_findc);
   HTILS_TEST_RUN(string_find_sstr);
 
@@ -1407,6 +1543,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(temp_arena_free_atomic);
 
   HTILS_TEST_RUN(worker_spawn_join);
+  HTILS_TEST_RUN(worker_join_not_started);
   HTILS_TEST_RUN(worker_task_to_done);
   HTILS_TEST_RUN(worker_task_stop);
   HTILS_TEST_RUN(worker_task_pause);
@@ -1418,6 +1555,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(stringmap_insert);
   HTILS_TEST_RUN(stringmap_kill);
   HTILS_TEST_RUN(stringmap_get);
+  HTILS_TEST_RUN(stringmap_get_after_kill);
 
   HTILS_TEST_RUN(path_canonical);
   HTILS_TEST_RUN(path_basename);
@@ -1434,6 +1572,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(file_size);
   HTILS_TEST_RUN(read_file_from_stream);
   HTILS_TEST_RUN(read_file);
+  HTILS_TEST_RUN(read_file_empty);
   HTILS_TEST_RUN(read_file_from_stream_bytes);
   HTILS_TEST_RUN(read_file_bytes);
   HTILS_TEST_RUN(write_to_file_stream);
@@ -1442,6 +1581,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(write_to_file_stream_bytes);
 
   HTILS_TEST_RUN(dotenv_load);
+  HTILS_TEST_RUN(dotenv_empty_value);
 
   HTILS_TEST_RUN(cli_new);
   HTILS_TEST_RUN(cli_add);
@@ -1493,10 +1633,8 @@ int main(int argc, cstr **argv) {
     }
   }
 
-  for (i64 i = cli->optidx; i < cli->argc; i++) {
-
+  for (i64 i = cli->optidx; i < cli->argc; i++)
     printf("Positional arg: %s\n", cli->argv[i]);
-  }
 
   HTILS_TEST_RESULT();
 }

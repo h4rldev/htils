@@ -14,7 +14,7 @@
  * @brief The name of the program, exposed by the GNU standard.
  *
  * @details This variable is exposed by the GNU standard, and is used to get the
- * program name without relying on argv[0].
+ * program name without relying on `argv[0]`.
  *
  * @note This variable depends on GNU extensions, and is not portable.
  */
@@ -27,8 +27,8 @@ extern cstr *program_invocation_short_name;
  * using <a href="https://en.cppreference.com/c/program/exit"
  * target="_blank">exit()</a>.
  *
- * @note This function should never be run directly, and is run by
- * \ref htils_assert() on a failed assertion.
+ * @note This function should never be called directly; \ref htils_assert()
+ * calls it on a failed assertion.
  *
  * @param expr_str The expression as string.
  * @param executable The executable name.
@@ -44,7 +44,7 @@ _Noreturn void __htils_assert_fail(const cstr *expr_str, const cstr *executable,
                                    const cstr *func);
 
 /**
- * @brief Assert that @c expr is true, terminating the program otherwise.
+ * @brief Asserts that @c expr is true, terminating the program otherwise.
  *
  * @details On failure, calls \ref __htils_assert_fail() with the expression
  * text, the program name, and the file/line/function via `__FILE__`,

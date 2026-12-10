@@ -22,11 +22,11 @@
 /***********************************/
 
 /**
- * @brief Whether a byte is a path separator.
+ * @brief Checks whether a byte is a path separator.
  *
  * @param c The byte to test.
  *
- * @return true for '/' or '\\'.
+ * @return True for '/' or '\\', false otherwise.
  */
 static inline b32 is_sep(u8 c) { return c == '/' || c == '\\'; }
 
@@ -77,6 +77,9 @@ string *path_basename(arena_t *arena, const string *path) {
   u8 *start = end;
   while (start > path->base && !is_sep((*(start - 1))))
     start--;
+
+  if (start == end)
+    return null;
 
   string *out = string_new(arena, (u64)(end - start));
   memcpy(out->base, start, out->len);
@@ -184,6 +187,9 @@ string *path_stem(arena_t *arena, const string *path) {
     stem_len = (u64)(dot - sep);
   else
     stem_len = (u64)(end - sep);
+
+  if (stem_len == 0)
+    return null;
 
   string *stem = string_new(arena, stem_len);
   memcpy(stem->base, sep, stem_len);

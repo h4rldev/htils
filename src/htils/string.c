@@ -13,11 +13,11 @@
 /***********************************/
 
 /**
- * @brief Whether a byte is ASCII whitespace.
+ * @brief Checks whether a byte is ASCII whitespace.
  *
  * @param c The byte to test.
  *
- * @return true for space, tab, CR, or LF.
+ * @return True for space, tab, CR, or LF, false otherwise.
  */
 static inline b32 is_whitespace(u8 c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r';
@@ -93,7 +93,7 @@ u64 string_concat(arena_t *arena, string *dest, const string *src) {
   htils_assert(src->len > 0 && "Source string cannot be empty.");
   htils_assert(src->base && "Source string base cannot be null.");
 
-  u8 *new_base = arena_alloc(arena, u8, dest->len + src->len);
+  u8 *new_base = arena_alloc(arena, u8, dest->len + src->len + 1);
 
   memcpy(new_base, dest->base, dest->len);
   memcpy(new_base + dest->len, src->base, src->len);
@@ -115,7 +115,7 @@ u64 string_concatb(arena_t *arena, string *dest, const string *src,
   htils_assert(src->base && "Src base cannot be null.");
   htils_assert(len > 0 && "Length must be greater than 0.");
 
-  u8 *new_base = arena_alloc(arena, u8, dest->len + len);
+  u8 *new_base = arena_alloc(arena, u8, dest->len + len + 1);
 
   memcpy(new_base, dest->base, dest->len);
   memcpy(new_base + dest->len, src->base, len);
@@ -221,6 +221,10 @@ void string_trim(string *str) {
   htils_assert(str->base && "String base cannot be null.");
 
   string_trim_left(str);
+
+  if (str->len == 0)
+    return;
+
   string_trim_right(str);
 }
 
@@ -271,6 +275,9 @@ i64 string_find_sstr(string *haystack, string *needle) {
   htils_assert(haystack->base && "Haystack base cannot be null.");
   htils_assert(needle->len > 0 && "Needle cannot be empty.");
   htils_assert(needle->base && "Needle base cannot be null.");
+
+  if (needle->len > haystack->len)
+    return -1;
 
   for (u8 *p = haystack->base;
        p <= haystack->base + haystack->len - needle->len; p++)

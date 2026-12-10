@@ -11,13 +11,16 @@
 /***********************************/
 
 /**
- * @brief The worker entry point / thread lifecycle.
- * @details Initializes and runs the worker or task, and clears the scratch
- * arena when done.
+ * @brief Runs a worker on its thread.
  *
- * @param arg The worker to run.
+ * @details Runs the sliced task in a loop across pause and stop checks, or the
+ * single-shot function once, then clears the scratch arena.
  *
- * @return Always null.
+ * @pre @c arg must point to a valid \ref htils_worker_t.
+ *
+ * @param arg The worker to run, as a `void *`.
+ *
+ * @return Always `null`.
  */
 static void *htils_worker_entry(void *arg) {
   htils_worker_t *worker = (htils_worker_t *)arg;
@@ -52,14 +55,16 @@ static void *htils_worker_entry(void *arg) {
 //
 
 /**
- * @brief Starts and initializes a worker.
- * @details Creates a new scratch arena, and starts the worker thread, making
- * sure each required field is set.
+ * @brief Starts a worker thread.
+ *
+ * @details Takes the defaults for a `null` config, creates the scratch arena
+ * and the pause primitives on first use, and spawns the thread.
  *
  * @param worker The worker to start.
- * @param config Worker options, or null for defaults.
+ * @param config Worker options, or `null` for the defaults.
  *
- * @return true on success, false if the thread couldn't be created.
+ * @return True on success, or false when @c worker is `null`, already running,
+ * or the thread or primitives could not be created.
  */
 static b32 htils_worker_start(htils_worker_t *worker,
                               const htils_worker_config_t *config) {
@@ -78,6 +83,7 @@ static b32 htils_worker_start(htils_worker_t *worker,
     config = &defaults;
 
   worker->detached = config->detach;
+  worker->started = false;
   atomic_store(&worker->running, true);
   atomic_store(&worker->pause, false);
 
@@ -110,6 +116,7 @@ static b32 htils_worker_start(htils_worker_t *worker,
     return false;
   }
 
+  worker->started = true;
   if (config->detach)
     pthread_detach(worker->thread);
 
@@ -194,7 +201,7 @@ b32 htils_worker_should_stop(const htils_worker_t *worker) {
 }
 
 void htils_worker_join(htils_worker_t *worker) {
-  if (!worker || worker->detached)
+  if (!worker || worker->detached || !worker->started)
     return;
   pthread_join(worker->thread, null);
 }

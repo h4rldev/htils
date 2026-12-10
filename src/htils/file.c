@@ -39,8 +39,10 @@ string *read_file_from_stream(arena_t *arena, FILE *stream) {
   htils_assert(stream && "Stream cannot be null.");
 
   u64 size = file_size_stream(stream);
-  string *out = string_new(arena, size);
+  if (size == 0)
+    return null;
 
+  string *out = string_new(arena, size);
   out->len = fread(out->base, 1, size, stream);
   htils_assert(out->len == size && "Incomplete read from stream, exiting.");
 

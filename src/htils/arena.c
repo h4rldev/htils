@@ -20,13 +20,12 @@
 #define MAX(a, b) ((a > b) ? a : b)
 
 /**
- * @brief Aligns a number to a power of 2, if pow is a power of two.
+ * @brief Aligns @c num to a power of 2.
  *
- * @details By adding pow - 1 to the number, and then masking out the rest to
- * align properly.
+ * @details Adds @c pow - 1, then masks off the low bits.
  *
  * @param num The number to align.
- * @param pow The power of 2 to align to.
+ * @param pow The power of 2 to align to, which must itself be a power of 2.
  */
 #define ALIGN_POW2(num, pow)                                                   \
   (((u64)(num) + ((u64)(pow) - 1)) & (~((u64)(pow) - 1)))
@@ -49,8 +48,7 @@ static u32 page_size_cache = 0;
 /**
  * @brief Gets the page size of the system.
  *
- * @details By getting the page size using `sysconf()`, then returning the
- * result.
+ * @details Reads `sysconf(_SC_PAGESIZE)` on the first call and caches it.
  *
  * @return The page size of the system.
  */
@@ -68,12 +66,12 @@ static u32 get_page_size(void) {
 /**
  * @brief Reserves a chunk of memory from the system.
  *
- * @details By reserving a private and anonymous memory mapping, with no
- * protections using `mmap()`.
+ * @details Creates a private, anonymous mapping with no access rights using
+ * `mmap()`.
  *
  * @param size The size of the chunk to reserve.
  *
- * @return A pointer to the reserved memory
+ * @return A pointer to the reserved memory.
  */
 static void *mem_reserve(u64 size) {
   htils_assert(size > 0 && "Size must be greater than 0.");
@@ -90,12 +88,12 @@ static void *mem_reserve(u64 size) {
 /**
  * @brief Releases a chunk of memory from the system.
  *
- * @details By releasing a memory mapping `ptr` of `size`, using `munmap()`.
+ * @details Unmaps the @c size bytes at @c ptr with `munmap()`.
  *
  * @param ptr The pointer to the memory to release.
  * @param size The size of the memory to release.
  *
- * @return True if the memory was released, false if it failed.
+ * @return True if the memory was released, false otherwise.
  */
 static b32 mem_release(void *ptr, u64 size) {
   htils_assert(ptr != null && "Pointer cannot be null.");
@@ -111,13 +109,13 @@ static b32 mem_release(void *ptr, u64 size) {
 /**
  * @brief Commits a chunk of memory to the system.
  *
- * @details Commits a mapping for read and write via `mprotect()`, making it
- * usable.
+ * @details Makes the @c size bytes at @c ptr readable and writable with
+ * `mprotect()`.
  *
  * @param ptr The pointer to the memory to commit.
  * @param size The size of the memory to commit.
  *
- * @return True if the memory was committed, false if it failed.
+ * @return True if the memory was committed, false otherwise.
  */
 static b32 mem_commit(void *ptr, u64 size) {
   htils_assert(ptr != null && "Pointer cannot be null.");
@@ -132,13 +130,13 @@ static b32 mem_commit(void *ptr, u64 size) {
 /**
  * @brief Decommits a chunk of memory from the system.
  *
- * @details By first removing the protections using `mprotect()`, and then
- * advising that it's unneeded heap using `madvise()`.
+ * @details Removes the protections with `mprotect()`, then marks the range as
+ * unneeded heap with `madvise()`.
  *
  * @param ptr The pointer to the memory to decommit.
  * @param size The size of the memory to decommit.
  *
- * @return True if the memory was decommitted, false if it failed.
+ * @return True if the memory was decommitted, false otherwise.
  */
 static b32 mem_decommit(void *ptr, u64 size) {
   htils_assert(ptr != null && "Pointer cannot be null.");
@@ -160,8 +158,8 @@ static b32 mem_decommit(void *ptr, u64 size) {
 /**
  * @brief Gets the page size of the system.
  *
- * @details Using `GetSystemInfo()` to retrieve system info, including the page
- * size, then returns the `dwPageSize` field.
+ * @details Reads the `dwPageSize` field of `GetSystemInfo()` on the first call
+ * and caches it.
  *
  * @return The page size of the system.
  */
@@ -181,7 +179,7 @@ static u32 get_page_size(void) {
 /**
  * @brief Reserves a chunk of memory from the system.
  *
- * @details By reserving virtual address space of `size`, using
+ * @details Reserves @c size bytes of virtual address space with
  * `VirtualAlloc()`.
  *
  * @param size The size of the chunk to reserve.
@@ -203,16 +201,14 @@ static void *mem_reserve(u64 size) {
 /**
  * @brief Releases a chunk of memory from the system.
  *
- * @details By releasing the virtual address space of `ptr` using
- * `VirtualFree()`, `size` is kept for making it API-compatible across systems.
+ * @details Releases the virtual address space of @c ptr with `VirtualFree()`.
  *
  * @param ptr The pointer to the memory to release.
  * @param size The size of the memory to release.
  *
- * @note size is unused in Windows, but we keep it in to keep the api the same
- * across systems.
+ * @note @c size is unused on Windows; it is kept for API compatibility.
  *
- * @return True if the memory was released, false if it failed.
+ * @return True if the memory was released, false otherwise.
  */
 static b32 mem_release(void *ptr, u64 size) {
   htils_assert(ptr != null && "Pointer cannot be null.");
@@ -228,13 +224,13 @@ static b32 mem_release(void *ptr, u64 size) {
 /**
  * @brief Commits a chunk of memory to the system.
  *
- * @details This function commits the virtual address space of `ptr`, with
- * `size` using `VirtualAlloc()`.
+ * @details Commits @c size bytes of the virtual address space of @c ptr with
+ * `VirtualAlloc()`.
  *
  * @param ptr The pointer to the memory to commit.
  * @param size The size of the memory to commit.
  *
- * @return True if the memory was committed, false if it failed.
+ * @return True if the memory was committed, false otherwise.
  */
 static b32 mem_commit(void *ptr, u64 size) {
   htils_assert(ptr != null && "Pointer cannot be null.");
@@ -251,13 +247,14 @@ static b32 mem_commit(void *ptr, u64 size) {
 /**
  * @brief Decommits a chunk of memory from the system.
  *
- * @details By decommitting the virtual address space using `VirtualFree()`,
- * `size` is unused and only there for API-compatibility across systems.
+ * @details Decommits the virtual address space of @c ptr with `VirtualFree()`.
  *
  * @param ptr The pointer to the memory to decommit.
  * @param size The size of the memory to decommit.
  *
- * @return True if the memory was decommitted, false if it failed.
+ * @note @c size is unused on Windows; it is kept for API compatibility.
+ *
+ * @return True if the memory was decommitted, false otherwise.
  */
 static b32 mem_decommit(void *ptr, u64 size) {
   (void)size;
@@ -320,7 +317,7 @@ void *__arena_alloc(struct arena *arena, u64 size) {
   if (new_pos > arena->commit_pos) {
     u64 chunk_size = arena->committed;
     u64 chunks_needed =
-        (new_pos - arena->committed + chunk_size - 1) / chunk_size;
+        (new_pos - arena->commit_pos + chunk_size - 1) / chunk_size;
     u64 new_commit_pos = arena->commit_pos + chunks_needed * chunk_size;
     new_commit_pos =
         new_commit_pos > arena->reserved ? arena->reserved : new_commit_pos;
@@ -418,7 +415,7 @@ void *__arena_alloc(struct arena *arena, u64 size) {
     if (new_pos > arena->commit_pos) {
       u64 chunk_size = arena->committed;
       u64 chunks_needed =
-          (new_pos - arena->committed + chunk_size - 1) / chunk_size;
+          (new_pos - arena->commit_pos + chunk_size - 1) / chunk_size;
       u64 new_commit_pos = arena->commit_pos + chunks_needed * chunk_size;
       if (new_commit_pos > arena->reserved + ARENA_BASE_POS)
         new_commit_pos = arena->reserved + ARENA_BASE_POS;
@@ -434,9 +431,7 @@ void *__arena_alloc(struct arena *arena, u64 size) {
     pthread_mutex_unlock(&arena->commit_mtx);
   }
 
-  arena->pos = new_pos;
   u8 *out = (u8 *)arena + ALIGN_POW2(old_pos, ARENA_ALIGNMENT);
-
   return (void *)out;
 }
 

@@ -15,18 +15,16 @@
 //
 
 /**
- * @brief Print the usage of the cli, automatically generated from the options
- * in the cli.
+ * @brief Prints the usage of the cli, generated from its options.
  *
- * @details This will print the name, description, and usage of the cli, each
- * option being provided.
+ * @details Prints the name, the description, and one line per option.
  *
  * @note TODO: add footer customization.
  *
- * @pre @c cli and @c argv must be valid and not null.
+ * @pre @c cli and @c argv must be valid and cannot be `null`.
  *
  * @param cli The cli to print the usage of.
- * @param argv The argv of the cli, for simply referencing argv[0].
+ * @param argv The cli's argv, used only for `argv[0]`.
  */
 static void cli_usage(htils_cli_t *cli, cstr **argv) {
   fprintf(stderr, "%" print_string "\n", print_string_arg(cli->cli_name));
@@ -49,21 +47,23 @@ static void cli_usage(htils_cli_t *cli, cstr **argv) {
 //
 
 /**
- * @brief Generate a short cli arg for an option.
+ * @brief Creates a short cli argument for an option.
  *
- * @details This will generate a short cli arg for an option, based on the name,
- * by simply getting the first letter of the name, if the name contains '_' or
- * '-' the short name will be 2 letters.
+ * @details Uses the first letter of @c name, and the letter after the first
+ * '-' or '_', then prefixes the result with '-'. A separator in the last
+ * position is ignored, since no letter follows it.
  *
  * @note TODO: make it generate short arguments for option names longer than 2
  * words.
  *
- * @pre @c arena and @c name must be valid and not null.
+ * @pre
+ * - @c arena and @c name must be valid and cannot be `null`.
+ * - @c name must not be empty, and must not start with a '-'.
  *
- * @param arena The arena to use for allocating memory in the cli parser.
+ * @param arena The \ref arena to allocate the short cli argument from.
  * @param name The name of the option.
  *
- * @return A new \ref string containing the short cli arg.
+ * @return A new \ref string containing the short cli argument.
  */
 static string *cli_create_short(arena_t *arena, const string *name) {
   htils_assert(name != null && "Name cannot be null.");
@@ -99,17 +99,18 @@ static string *cli_create_short(arena_t *arena, const string *name) {
 //
 
 /**
- * @brief Generate a long cli arg for an option.
+ * @brief Creates a long cli argument for an option.
  *
- * @details This will generate a long cli arg for an option, based on the name,
- * by simply prefacing the name with '--'.
+ * @details Prefixes @c name with '--' and returns the result.
  *
- * @param arena The arena to use for allocating memory in the cli parser.
+ * @pre
+ * - @c arena and @c name must be valid and cannot be `null`.
+ * - @c name must not be empty, and must not start with a '-'.
+ *
+ * @param arena The \ref arena to allocate the long cli argument from.
  * @param name The name of the option.
  *
- * @pre @c arena and @c name must be valid and not null.
- *
- * @return A new \ref string containing the long cli arg.
+ * @return A new \ref string containing the long cli argument.
  */
 static string *cli_create_long(arena_t *arena, const string *name) {
   htils_assert(name != null && "Name cannot be null.");
@@ -129,16 +130,14 @@ static string *cli_create_long(arena_t *arena, const string *name) {
 //
 
 /**
- * @brief Find a short cli arg for an option.
+ * @brief Finds an option by its short cli argument.
  *
- * @param cli The cli to find the short cli arg for.
- * @param c The character to find the short cli arg for.
+ * @pre @c cli must be valid and cannot be `null`.
  *
- * @pre
- * - @c cli must be valid and not null.
- * - @c c must be a valid character.
+ * @param cli The cli to search.
+ * @param c The short cli argument character to find.
  *
- * @return The \ref htils_cli_option_t that contains the short cli arg, or null.
+ * @return The matching \ref htils_cli_option_t, or `null` when there is none.
  */
 static htils_cli_option_t *cli_find_short(htils_cli_t *cli, u8 c) {
   for (u64 i = 0; i < da_len(cli->options); i++)
@@ -153,15 +152,15 @@ static htils_cli_option_t *cli_find_short(htils_cli_t *cli, u8 c) {
 //
 
 /**
- * @brief Find a long cli arg for an option.
+ * @brief Finds an option by its long cli argument.
  *
- * @param cli The cli to find the long cli arg for.
- * @param name The name of the option to find the long cli arg for.
- * @param name_len The length of the name.
+ * @pre @c cli and @c name must be valid and cannot be `null`.
  *
- * @pre @c cli and @c name must be valid and not null.
+ * @param cli The cli to search.
+ * @param name The long cli argument to find, without the '--'.
+ * @param name_len The length of @c name.
  *
- * @return The \ref htils_cli_option_t that contains the long cli arg, or null.
+ * @return The matching \ref htils_cli_option_t, or `null` when there is none.
  */
 static htils_cli_option_t *cli_find_long(htils_cli_t *cli, const cstr *name,
                                          const u64 name_len) {

@@ -11,13 +11,10 @@
 
 /**
  * @brief The header of a dynamic array.
- *
- * @param cap The capacity of the dynamic array.
- * @param len The length of the dynamic array.
  */
 typedef struct da_header {
-  u64 cap;
-  u64 len;
+  u64 cap; /**< The capacity of the dynamic array. */
+  u64 len; /**< The length of the dynamic array. */
 } da_header_t;
 
 /** The size of the header of a dynamic array. */
@@ -26,16 +23,16 @@ typedef struct da_header {
    ~(_Alignof(max_align_t) - 1))
 
 /**
- * @brief Get a dynamic array's header.
+ * @brief Gets a dynamic array's header.
  *
  * @details The header sits immediately before the array's first element;
  * this offsets back to it.
  *
- * @param da The dynamic array to get the header from.
- *
  * @pre @c da must be valid and cannot be `null`.
  *
- * @return The da_header of the dynamic array.
+ * @param da The dynamic array to get the header from.
+ *
+ * @return The \ref da_header_t of the dynamic array.
  */
 static inline da_header_t *da__hdr(void *da) {
   return (da_header_t *)((cstr *)da - DA_HEADER_SIZE);
@@ -45,27 +42,25 @@ static inline da_header_t *da__hdr(void *da) {
 //
 //
 
-/** Gets the length of the current dynamic array. */
+/** Gets the length of a dynamic array. */
 #define da_len(darray) ((darray) ? da__hdr(darray)->len : 0)
 
-/** Gets the capacity of the current dynamic array. */
+/** Gets the capacity of a dynamic array. */
 #define da_cap(darray) ((darray) ? da__hdr(darray)->cap : 0)
 
 /**
- * @brief Initialize a dynamic array.
+ * @brief Initializes a dynamic array.
  *
- * @details Caluclates the size for the header with \ref DA_HEADER_SIZE, and the
- * capacity; Allocates the header with @c initial_capacity, using \ref
- * arena_alloc(), then sets the dynamic array to be the header + 1 offsetting
- * the header.
- *
- * @param arena The \ref arena to allocate the dynamic array from.
- * @param darray The dynamic array to initialize.
- * @param initial_capacity The initial capacity of the dynamic array.
+ * @details Allocates one zeroed block for the \ref da_header_t and @c
+ * initial_capacity elements, then points @c darray just past the header.
  *
  * @pre
- * - @c arena, and @c darray must be valid and cannot be `null`.
+ * - @c arena and @c darray must be valid and cannot be `null`.
  * - @c initial_capacity must be greater than 0.
+ *
+ * @param arena The arena to allocate the dynamic array from.
+ * @param darray The dynamic array to initialize.
+ * @param initial_capacity The initial capacity of the dynamic array.
  *
  * @see \ref arena_alloc().
  */
@@ -89,17 +84,17 @@ static inline da_header_t *da__hdr(void *da) {
 //
 
 /**
- * @brief Append an item to a dynamic array.
+ * @brief Appends an item to a dynamic array.
  *
- * @details Appends @c item, growing the capacity (a new arena allocation
- * holding the existing elements) when the array is full.
- *
- * @param arena The \ref arena to allocate the dynamic array from.
- * @param darray The dynamic array to append to.
- * @param item The item to append to the dynamic array.
+ * @details Appends @c item, reallocating with one and a half times the capacity
+ * and copying the existing elements when the array is full.
  *
  * @pre @c arena, @c darray, and @c item must be valid and cannot be
  * `null`.
+ *
+ * @param arena The arena to allocate the dynamic array from.
+ * @param darray The dynamic array to append to.
+ * @param item The item to append to the dynamic array.
  *
  * @see \ref arena_alloc().
  */
@@ -135,10 +130,10 @@ static inline da_header_t *da__hdr(void *da) {
 //
 
 /**
- * @brief Pop an item from a dynamic array.
+ * @brief Pops the last item from a dynamic array.
  *
- * @details By simply decrementing its length, if the dynamic array is empty,
- * nothing happens.
+ * @details Decrements its length; does nothing when the dynamic array is empty
+ * or `null`.
  *
  * @param darray The dynamic array to pop from.
  */
@@ -153,10 +148,12 @@ static inline da_header_t *da__hdr(void *da) {
 //
 
 /**
- * @brief Get the last item of a dynamic array.
+ * @brief Gets the last item of a dynamic array.
  *
- * @details Asserts that the length of the dynamic array is larger than 0, then
- * simply gets the last entry.
+ * @details Asserts that the dynamic array is not empty and returns its last
+ * element.
+ *
+ * @pre @c darray must be valid and cannot be `null`.
  *
  * @param darray The dynamic array to get the last item from.
  */
@@ -170,8 +167,7 @@ static inline da_header_t *da__hdr(void *da) {
 /**
  * @brief Clears a dynamic array.
  *
- * @details By setting its length to 0, if the dynamic array is null, nothing
- * happens.
+ * @details Sets its length to 0; does nothing when the dynamic array is `null`.
  *
  * @param darray The dynamic array to clear.
  */

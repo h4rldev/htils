@@ -23,32 +23,38 @@
 /***********************************/
 
 /**
- * @brief A minimal directory iterator over a single directory's entries.
+ * @brief A directory iterator over one directory's entries.
  *
- * @details Wraps the platform directory-enumeration API so the dotenv crawler
- * can iterate entries without platform-specific code at each call site.
+ * @details Wraps the platform directory enumeration API, so the crawler does
+ * not need platform-specific code at each call site.
  */
 typedef struct dotenv_dir_t {
 #if defined(__linux__)
-  DIR *handle;
-  struct dirent *entry;
+  DIR *handle;          /**< The open directory stream. */
+  struct dirent *entry; /**< The entry returned by the last read. */
 #elif defined(_WIN32)
-  HANDLE handle;
-  WIN32_FIND_DATAA data;
-  b32 first;
+  HANDLE handle;         /**< The search handle. */
+  WIN32_FIND_DATAA data; /**< The data of the last match. */
+  b32 first;             /**< Whether the next match is the first one. */
 #endif
 } dotenv_dir_t;
 
 /**
- * @brief Open a directory for iteration.
+ * @brief Opens a directory for iteration.
+ *
+ * @details Calls `opendir()` on Linux, or `FindFirstFileA()` on Windows.
+ *
+ * @pre
+ * - @c dir and @c path must be valid and cannot be `null`.
+ * - @c arena must be valid and cannot be `null`.
+ *
+ * @note @c arena is only used on Windows, to build the search wildcard.
  *
  * @param dir The iterator to initialize.
- * @param arena The arena to allocate from.
+ * @param arena The \ref arena to allocate from.
  * @param path The directory to open.
  *
- * @pre @c dir and @c path must be valid and cannot be `null`.
- *
- * @return True if the directory was opened, false if it wasn't.
+ * @return True if the directory was opened, false otherwise.
  */
 static b32 dotenv_dir_open(dotenv_dir_t *dir, arena_t *arena,
                            const string *path) {
@@ -72,13 +78,13 @@ static b32 dotenv_dir_open(dotenv_dir_t *dir, arena_t *arena,
 //
 
 /**
- * @brief Advance the iterator to the next directory entry.
+ * @brief Advances the iterator to the next directory entry.
+ *
+ * @pre @c dir, @c name, and @c is_dir must be valid and cannot be `null`.
  *
  * @param dir The iterator to advance.
  * @param name Overwritten with the entry's name, valid until the next call.
  * @param is_dir Overwritten with whether the entry is a directory.
- *
- * @pre @c dir, @c name, and @c is_dir must be valid and cannot be `null`.
  *
  * @return True if an entry was read, false once the directory is exhausted.
  */
@@ -107,11 +113,11 @@ static b32 dotenv_dir_next(dotenv_dir_t *dir, const cstr **name, b32 *is_dir) {
 //
 
 /**
- * @brief Close a directory iterator.
- *
- * @param dir The iterator to close.
+ * @brief Closes a directory iterator.
  *
  * @pre @c dir must be valid and cannot be `null`.
+ *
+ * @param dir The iterator to close.
  */
 static void dotenv_dir_close(dotenv_dir_t *dir) {
 #if defined(__linux__)
@@ -126,14 +132,16 @@ static void dotenv_dir_close(dotenv_dir_t *dir) {
 //
 
 /**
- * @brief Set an environment variable, overwriting any existing value.
+ * @brief Sets an environment variable, overwriting any existing value.
+ *
+ * @details Calls `setenv()` on Linux, or `_putenv_s()` on Windows.
+ *
+ * @pre @c key and @c value must be valid and cannot be `null`.
  *
  * @param key The environment variable name.
  * @param value The value to assign.
  *
- * @pre @c key and @c value must be valid and cannot be `null`.
- *
- * @return True if the variable was set, false if it wasn't.
+ * @return True if the variable was set, false otherwise.
  */
 static b32 dotenv_set_env(const cstr *key, const cstr *value) {
 #if defined(__linux__)
@@ -148,14 +156,13 @@ static b32 dotenv_set_env(const cstr *key, const cstr *value) {
 //
 
 /**
- * @brief Check if a path is a .env file.
+ * @brief Checks whether a path is a `.env` file.
  *
- * @details By first retrieving its extension, and then verifying that the
- * extension is .env.
+ * @details Checks that the name ends with `.env`.
  *
  * @param path_name The path name to check.
  *
- * @return True if the path is a .env file, false if it isn't.
+ * @return True if the path is a `.env` file, false otherwise.
  */
 static b32 is_env_file(const cstr *path_name) {
   u64 len = strlen(path_name);
@@ -170,17 +177,18 @@ static b32 is_env_file(const cstr *path_name) {
 //
 
 /**
- * @brief Find the first .env file in a directory.
+ * @brief Finds the first `.env` file in a directory.
  *
- * @details Crawling through a directory and returns the path of the first known
- * .env file.
- *
- * @param arena The arena to allocate from.
- * @param path The path to find the .env file in.
+ * @details Searches the directory, then each subdirectory depth first, and
+ * returns the first `.env` file it finds.
  *
  * @pre @c arena and @c path must be valid and cannot be `null`.
  *
- * @return The path to the .env file as \ref string, or null if none was found.
+ * @param arena The \ref arena to allocate from.
+ * @param path The path to find the `.env` file in.
+ *
+ * @return The path to the `.env` file as a \ref string, or `null` when none
+ * was found.
  */
 static string *find_first_env_file(arena_t *arena, const string *path) {
   dotenv_dir_t dir;
@@ -219,10 +227,11 @@ static string *find_first_env_file(arena_t *arena, const string *path) {
 //
 
 /**
- * @brief Convert a string to uppercase.
+ * @brief Converts a string to uppercase.
  *
- * @details By iterating through the string, and converting each character to
- * its uppercase counterpart.
+ * @details Converts each character in place with `toupper()`.
+ *
+ * @pre @c str_slice must be valid and cannot be `null`.
  *
  * @param str_slice The string to convert.
  */
@@ -236,14 +245,15 @@ static void to_upper(string_slice str_slice) {
 //
 
 /**
- * @brief Trim quotes from a string.
+ * @brief Trims matching quotes from a string.
  *
- * @details By checking if the first and last characters are quotes, and then
- * trims and memmoves as needed.
+ * @details Removes one pair of matching double or single quotes by moving the
+ * rest of the string left.
+ *
+ * @pre @c str must be valid and cannot be `null`; @c str must also be
+ * non-empty.
  *
  * @param str The string to trim.
- *
- * @pre @c str must be valid and cannot be `null`.
  */
 static void trim_quotes(string_slice *str) {
   htils_assert(str != null && "String slice cannot be null.");
@@ -267,22 +277,24 @@ static void trim_quotes(string_slice *str) {
 //
 
 /**
- * @brief Parse a line of a .env file.
+ * @brief Parses a line of a `.env` file.
  *
- * @details By checking if the line is empty, a comment, or a new_line before
- * trimming whitespace, making sure the key is upper case, and trimming quotes
- * from the value, then setting the key and line to the parsed values.
- *
- * @param arena The arena to allocate from.
- * @param line The line to parse.
- * @param key The key of the line.
- * @param value The value of the line.
+ * @details Skips empty lines, comments, and newlines; splits the line at the
+ * first '='; trims and uppercases the key; trims quotes from the value; and
+ * stores both in @c arena. Sets @c value to `null` when the line has an empty
+ * value.
  *
  * @pre
- * - @c arena, @c line, must be valid and cannot be `null`.
- * - @c key and @c value must be valid pointers that you can overwrite.
+ * - @c arena and @c line must be valid and cannot be `null`.
+ * - @c key and @c value must point to writable storage.
  *
- * @return True if the line was parsed, false if it wasn't.
+ * @param arena The \ref arena to allocate from.
+ * @param line The line to parse.
+ * @param key Overwritten with the parsed key.
+ * @param value Overwritten with the parsed value, or `null` when the line has
+ * an empty value.
+ *
+ * @return True if the line was parsed, false otherwise.
  */
 static b32 parse_line(arena_t *arena, string *line, string **key,
                       string **value) {
@@ -302,24 +314,32 @@ static b32 parse_line(arena_t *arena, string *line, string **key,
   if (idx < 0)
     return false;
 
-  string_slice key_slice = string_slice_from_cstr(line->base, (u64)idx);
-  string_slice value_slice;
-  value_slice.base = line->base + idx + 1;
-  value_slice.len = line->len - idx - 1;
+  string_slice key_slice = {.base = line->base, .len = (u64)idx};
+  string_slice value_slice = {.base = line->base + idx + 1,
+                              .len = line->len - (u64)idx - 1};
 
-  string_trim(&key_slice);
-  string_trim(&value_slice);
+  if (key_slice.len > 0)
+    string_trim(&key_slice);
+  if (value_slice.len > 0)
+    string_trim(&value_slice);
+
+  if (key_slice.len == 0)
+    return false;
 
   to_upper(key_slice);
-  trim_quotes(&value_slice);
+  if (value_slice.len > 0)
+    trim_quotes(&value_slice);
 
   string *key_string = string_new(arena, key_slice.len);
-  string *value_string = string_new(arena, value_slice.len);
   memcpy(key_string->base, key_slice.base, key_slice.len);
-  memcpy(value_string->base, value_slice.base, value_slice.len);
-
   *key = key_string;
-  *value = value_string;
+
+  if (value_slice.len > 0) {
+    string *value_string = string_new(arena, value_slice.len);
+    memcpy(value_string->base, value_slice.base, value_slice.len);
+    *value = value_string;
+  } else
+    *value = null;
 
   return true;
 }
@@ -352,6 +372,9 @@ i32 htils_dotenv_load(arena_t *arena, const string *path) {
                                // we'll read it anyways.
 
   string *contents = read_file(arena, env_path);
+  if (!contents || contents->len == 0 || contents->base[0] == '\0')
+    return 0;
+
   string **lines;
   da_new(arena, lines, 2);
 
@@ -365,8 +388,7 @@ i32 htils_dotenv_load(arena_t *arena, const string *path) {
       continue;
 
     cstr *key_cstr = string_to_cstr(key);
-    cstr *value_cstr = string_to_cstr(value);
-
+    cstr *value_cstr = value ? string_to_cstr(value) : "";
     if (!dotenv_set_env(key_cstr, value_cstr)) {
       fprintf(stderr, "Failed to set env var: %s\n", string_to_cstr(key));
       return -1;
