@@ -39,8 +39,19 @@ path_remove.
 ## Dynamic arrays (\ref htils/darray.h "htils/darray.h")
 
 Header-only, type-agnostic dynamic arrays. Create one with \ref da_new, append
-with \ref da_append, and inspect or trim with \ref da_len, \ref da_cap, \ref
-da_last, \ref da_pop and \ref da_clear.
+with \ref da_append, edit with \ref da_insert and \ref da_remove_at, search with
+\ref da_find, and inspect or trim with \ref da_len, \ref da_cap, \ref da_last,
+\ref da_pop and \ref da_clear.
+
+## Sorting (\ref htils/sort.h "htils/sort.h")
+
+\ref sort_unstable is an introsort: insertion sort on small ranges, a
+median-of-three or ninther pivot, and a heapsort fallback, with sorted and
+reversed input finishing in linear time. \ref sort_stable is a powersort merge
+that keeps equal elements in order and takes an \ref arena for its scratch
+space. Sort a dynamic array with \ref da_sort or \ref da_sort_stable;
+\ref string_darray_sort and \ref string_darray_sort_stable order an array of
+\ref string pointers through \ref stringcmpl.
 
 ## File IO (\ref htils/file.h "htils/file.h")
 

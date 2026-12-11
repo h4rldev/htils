@@ -130,7 +130,7 @@ string_slice string_slice_from_string(string *str);
  *
  * @note Null-terminates in place, writing to the string's buffer. A
  * \ref string_slice must have a spare byte at @c len (a full \ref string
- * does).
+ * does). Use \ref string_dup_to_cstr() when the string may be a slice.
  *
  * @pre
  * - @c str must be valid and cannot be `null`.
@@ -140,9 +140,38 @@ string_slice string_slice_from_string(string *str);
  *
  * @return A pointer to the \ref cstr.
  *
- * @see \ref string, \ref cstr
+ * @see \ref string, \ref cstr, \ref string_dup_to_cstr()
  */
 cstr *string_to_cstr(const string *str);
+
+//
+//
+//
+
+/**
+ * @brief Copies a \ref string into a null-terminated \ref cstr in @c arena.
+ *
+ * @details Allocates @c from->len plus one byte in @c arena, copies the
+ * contents into it, and writes `'\0'` after the last byte. The source is never
+ * written, so a \ref string_slice in the middle of a parent string stays
+ * intact.
+ *
+ * @note The buffer is arena-owned and is never freed individually. Prefer it
+ * over \ref string_to_cstr() whenever the \ref string may be a
+ * \ref string_slice.
+ *
+ * @pre
+ * - @c arena and @c from must be valid and cannot be `null`.
+ * - @c from must not be empty.
+ *
+ * @param arena The \ref arena to allocate from.
+ * @param from The \ref string to copy.
+ *
+ * @return A pointer to the null-terminated copy.
+ *
+ * @see \ref string_to_cstr(), \ref string_dup()
+ */
+cstr *string_dup_to_cstr(arena_t *arena, const string *from);
 
 //
 //
@@ -299,6 +328,33 @@ b32 stringcmpb(const string *first, const string *second, const u64 len);
 //
 
 /**
+ * @brief Compares two \ref string lexicographically.
+ *
+ * @details Compares byte by byte over the shorter length with <a
+ * href="https://en.cppreference.com/w/c/string/byte/memcmp"
+ * target="_blank">memcmp()</a>, then falls back to the lengths, so a prefix
+ * sorts before the longer \ref string.
+ *
+ * @note Unlike \ref stringcmp(), this orders strings rather than testing
+ * equality, and it accepts empty strings.
+ *
+ * @pre @c first and @c second must be valid and cannot be `null`.
+ *
+ * @param first The first \ref string to compare.
+ * @param second The second \ref string to compare.
+ *
+ * @return A negative value when @c first sorts before @c second, zero when they
+ * are equal, and a positive value otherwise.
+ *
+ * @see \ref stringcmp()
+ */
+i32 stringcmpl(const string *first, const string *second);
+
+//
+//
+//
+
+/**
  * @brief Splits a \ref string by a delimiter.
  *
  * @details Splits @c src on every @c delim byte and stores each piece in
@@ -415,6 +471,86 @@ i64 string_findc(string *haystack, u8 needle);
  * found.
  */
 i64 string_find_sstr(string *haystack, string *needle);
+
+//
+//
+//
+
+/**
+ * @brief Replaces every occurrence of @c from in @c str with @c to.
+ *
+ * @details Counts the matches, allocates the final buffer once, and copies the
+ * untouched spans and @c to into it. @c str is repointed at the new buffer, so
+ * @c from may alias @c str's old buffer.
+ *
+ * @note A \ref string cannot be empty, so @c to cannot be used to delete text.
+ *
+ * @pre
+ * - @c arena and @c str must be valid and cannot be `null`.
+ * - @c str, @c from, and @c to must not be empty.
+ *
+ * @param arena The \ref arena to allocate the new buffer from.
+ * @param str The \ref string to rewrite in place.
+ * @param from The \ref string to look for.
+ * @param to The \ref string to put in its place.
+ *
+ * @return The new length of @c str.
+ *
+ * @see \ref string_concat(), \ref string_find_sstr()
+ */
+u64 string_replace(arena_t *arena, string *str, const string *from,
+                   const string *to);
+
+/**
+ * @brief Joins a dynamic array of \ref string with a separator.
+ *
+ * @details Measures @c parts and @c sep once, allocates the result with
+ * \ref string_new(), then copies each part with @c sep in between.
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c parts and @c sep must be valid and cannot be `null`.
+ * - @c parts must have at least one element, and every element and @c sep must
+ *   not be empty.
+ *
+ * @param arena The \ref arena to allocate the new \ref string from.
+ * @param parts The \ref string pointers to join, as built by \ref
+ * string_split().
+ * @param sep The separator between parts.
+ *
+ * @return The joined \ref string.
+ *
+ * @see \ref string_split(), \ref string_concat()
+ */
+string *string_join(arena_t *arena, string **parts, const string *sep);
+
+/**
+ * @brief Converts the ASCII letters of a \ref string to lower case.
+ *
+ * @details Changes only `A`-`Z`, in place. Bytes at or above 128 are left
+ * alone, and no locale is consulted.
+ *
+ * @pre @c str must be valid and cannot be `null`.
+ *
+ * @param str The \ref string to convert.
+ *
+ * @see \ref string_to_upper()
+ */
+void string_to_lower(string *str);
+
+/**
+ * @brief Converts the ASCII letters of a \ref string to upper case.
+ *
+ * @details Changes only `a`-`z`, in place. Bytes at or above 128 are left
+ * alone, and no locale is consulted.
+ *
+ * @pre @c str must be valid and cannot be `null`.
+ *
+ * @param str The \ref string to convert.
+ *
+ * @see \ref string_to_lower()
+ */
+void string_to_upper(string *str);
 
 #define HTILS_STR(base) string_from_cstr(arena, base)
 

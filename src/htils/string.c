@@ -74,6 +74,20 @@ cstr *string_to_cstr(const string *str) {
   return ret;
 }
 
+cstr *string_dup_to_cstr(arena_t *arena, const string *from) {
+  htils_assert(arena != null && "Arena cannot be null.");
+  htils_assert(from != null && "String cannot be null.");
+  htils_assert(from->len > 0 && "String cannot be empty.");
+  htils_assert(from->base && "String base cannot be null.");
+
+  cstr *ret = (cstr *)arena_alloc(arena, u8, from->len + 1);
+
+  memcpy(ret, from->base, from->len);
+  ret[from->len] = '\0';
+
+  return ret;
+}
+
 string *string_dup(arena_t *arena, const string *from) {
   htils_assert(from && "String cannot be null.");
   htils_assert(arena && "Arena cannot be null.");
@@ -185,6 +199,26 @@ b32 stringcmpb(const string *first, const string *second, const u64 len) {
   return memcmp(first->base, second->base, len) == 0;
 }
 
+i32 stringcmpl(const string *first, const string *second) {
+  htils_assert(first != null && "First string cannot be null.");
+  htils_assert(second != null && "Second string cannot be null.");
+  htils_assert(first->base && "First string base cannot be null.");
+  htils_assert(second->base && "Second string base cannot be null.");
+
+  u64 len = first->len < second->len ? first->len : second->len;
+
+  if (len > 0) {
+    i32 order = memcmp(first->base, second->base, len);
+    if (order != 0)
+      return order;
+  }
+
+  if (first->len == second->len)
+    return 0;
+
+  return first->len < second->len ? -1 : 1;
+}
+
 u64 string_split(string *src, u8 delim, string ***darray, arena_t *arena) {
   htils_assert(src && "Source string cannot be null.");
   htils_assert(src->len > 0 && "Source string cannot be empty.");
@@ -285,4 +319,105 @@ i64 string_find_sstr(string *haystack, string *needle) {
       return (i64)(p - haystack->base);
 
   return -1;
+}
+
+u64 string_replace(arena_t *arena, string *str, const string *from,
+                   const string *to) {
+  htils_assert(arena && "Arena cannot be null.");
+  htils_assert(str && "String cannot be null.");
+  htils_assert(str->len > 0 && "String cannot be empty.");
+  htils_assert(str->base && "String base cannot be null.");
+  htils_assert(from && "From cannot be null.");
+  htils_assert(from->len > 0 && "From cannot be empty.");
+  htils_assert(from->base && "From base cannot be null.");
+  htils_assert(to && "To cannot be null.");
+  htils_assert(to->len > 0 && "To cannot be empty.");
+  htils_assert(to->base && "To base cannot be null.");
+
+  u8 *end = str->base + str->len;
+  u64 count = 0;
+
+  for (u8 *p = str->base; (u64)(end - p) >= from->len; p++) {
+    if (memcmp(p, from->base, from->len) == 0) {
+      count++;
+      p += from->len - 1;
+    }
+  }
+
+  if (count == 0)
+    return str->len;
+
+  u8 *new_base = arena_alloc(
+      arena, u8, str->len + count * to->len - count * from->len + 1);
+  u8 *out = new_base;
+  u8 *p = str->base;
+
+  while (p < end) {
+    if ((u64)(end - p) >= from->len && memcmp(p, from->base, from->len) == 0) {
+      memcpy(out, to->base, to->len);
+      out += to->len;
+      p += from->len;
+    } else {
+      *out++ = *p++;
+    }
+  }
+
+  str->base = new_base;
+  str->len = (u64)(out - new_base);
+
+  return str->len;
+}
+
+string *string_join(arena_t *arena, string **parts, const string *sep) {
+  htils_assert(arena && "Arena cannot be null.");
+  htils_assert(parts && "Parts cannot be null.");
+  htils_assert(da_len(parts) > 0 && "Parts cannot be empty.");
+  htils_assert(sep && "Separator cannot be null.");
+  htils_assert(sep->len > 0 && "Separator cannot be empty.");
+  htils_assert(sep->base && "Separator base cannot be null.");
+
+  u64 count = da_len(parts);
+  u64 len = sep->len * (count - 1);
+
+  for (u64 i = 0; i < count; i++) {
+    htils_assert(parts[i] && "Part cannot be null.");
+    htils_assert(parts[i]->len > 0 && "Part cannot be empty.");
+    htils_assert(parts[i]->base && "Part base cannot be null.");
+    len += parts[i]->len;
+  }
+
+  string *ret = string_new(arena, len);
+  u8 *out = ret->base;
+
+  for (u64 i = 0; i < count; i++) {
+    memcpy(out, parts[i]->base, parts[i]->len);
+    out += parts[i]->len;
+
+    if (i + 1 < count) {
+      memcpy(out, sep->base, sep->len);
+      out += sep->len;
+    }
+  }
+
+  return ret;
+}
+
+void string_to_lower(string *str) {
+  htils_assert(str && "String cannot be null.");
+  htils_assert(str->len > 0 && "String cannot be empty.");
+  htils_assert(str->base && "String base cannot be null.");
+
+  for (u64 i = 0; i < str->len; i++)
+    if (str->base[i] >= 'A' && str->base[i] <= 'Z')
+      str->base[i] += 'a' - 'A';
+}
+
+void string_to_upper(string *str) {
+  htils_assert(str && "String cannot be null.");
+  htils_assert(str->len > 0 && "String cannot be empty.");
+  htils_assert(str->base && "String base cannot be null.");
+
+  for (u64 i = 0; i < str->len; i++)
+    if (str->base[i] >= 'a' && str->base[i] <= 'z')
+      str->base[i] -= 'a' - 'A';
 }

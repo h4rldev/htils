@@ -9,6 +9,7 @@
 #include <htils/dotenv.h>
 #include <htils/file.h>
 #include <htils/path.h>
+#include <htils/sort.h>
 #include <htils/string.h>
 #include <htils/stringmap.h>
 #include <htils/test.h>
@@ -119,6 +120,25 @@ HTILS_TEST(string_to_cstr) {
   string_to_cstr(dest);
   HTILS_TEST_ASSERT(after[0] == 'Z',
                     "string_to_cstr wrote past the string's buffer.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_dup_to_cstr) {
+  string *str = string_from_cstr(arena, "hello world");
+  HTILS_TEST_ASSERT(str, "String is null, something went wrong.");
+  str->base[str->len] = 'Z';
+
+  string_slice slice = string_slice_from_cstr(str->base + 6, 5);
+
+  cstr *copy = string_dup_to_cstr(arena, &slice);
+  HTILS_TEST_ASSERT(strcmp(copy, "world") == 0, "Copy is not 'world'.");
+  HTILS_TEST_ASSERT(copy != (cstr *)slice.base,
+                    "string_dup_to_cstr returned the source buffer.");
+  HTILS_TEST_ASSERT(memcmp(str->base, "hello world", 11) == 0,
+                    "string_dup_to_cstr wrote into the parent string.");
+  HTILS_TEST_ASSERT(str->base[str->len] == 'Z',
+                    "string_dup_to_cstr wrote past the parent buffer.");
 
   return HTILS_TEST_PASS;
 }
@@ -338,6 +358,22 @@ HTILS_TEST(string_find_sstr) {
 //
 //
 
+static b32 test_i32_eq(const void *element, const void *key) {
+  return *(const i32 *)element == *(const i32 *)key;
+}
+
+//
+//
+//
+
+static b32 test_string_ptr_eq(const void *element, const void *key) {
+  return stringcmp(*(string *const *)element, (const string *)key);
+}
+
+//
+//
+//
+
 HTILS_TEST(da_new) {
   string **strs = {0};
   da_new(arena, strs, 1);
@@ -429,6 +465,88 @@ HTILS_TEST(da_clear) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(da_insert) {
+  i32 *nums = {0};
+  da_new(arena, nums, 2);
+
+  da_append(arena, nums, 10);
+  da_append(arena, nums, 20);
+
+  da_insert(arena, nums, 1, 15);
+  HTILS_TEST_ASSERT(da_len(nums) == 3, "Dynamic array length is not 3.");
+  HTILS_TEST_ASSERT(nums[0] == 10 && nums[1] == 15 && nums[2] == 20,
+                    "Middle insert is wrong.");
+
+  da_insert(arena, nums, 0, 5);
+  HTILS_TEST_ASSERT(nums[0] == 5 && nums[1] == 10 && nums[2] == 15,
+                    "Front insert is wrong.");
+
+  da_insert(arena, nums, da_len(nums), 25);
+  HTILS_TEST_ASSERT(da_len(nums) == 5, "Dynamic array length is not 5.");
+  HTILS_TEST_ASSERT(nums[4] == 25, "Append insert is wrong.");
+
+  da_insert(arena, nums, 0, nums[3]);
+  HTILS_TEST_ASSERT(nums[0] == 20 && nums[1] == 5 && nums[2] == 10,
+                    "Aliased insert is wrong.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(da_remove_at) {
+  i32 *nums = {0};
+  da_new(arena, nums, 4);
+
+  da_append(arena, nums, 10);
+  da_append(arena, nums, 20);
+  da_append(arena, nums, 30);
+  da_append(arena, nums, 40);
+
+  da_remove_at(nums, 1);
+  HTILS_TEST_ASSERT(da_len(nums) == 3, "Dynamic array length is not 3.");
+  HTILS_TEST_ASSERT(nums[0] == 10 && nums[1] == 30 && nums[2] == 40,
+                    "Middle remove is wrong.");
+
+  da_remove_at(nums, 0);
+  HTILS_TEST_ASSERT(nums[0] == 30 && nums[1] == 40, "Front remove is wrong.");
+
+  da_remove_at(nums, da_len(nums) - 1);
+  HTILS_TEST_ASSERT(da_len(nums) == 1, "Dynamic array length is not 1.");
+  HTILS_TEST_ASSERT(nums[0] == 30, "Back remove is wrong.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(da_find) {
+  i32 *nums = {0};
+  da_new(arena, nums, 1);
+
+  HTILS_TEST_ASSERT(da_find(nums, &(i32){0}, test_i32_eq) == -1,
+                    "Find on an empty array did not return -1.");
+
+  da_append(arena, nums, 3);
+  da_append(arena, nums, 5);
+  da_append(arena, nums, 5);
+
+  i32 key = 5;
+  HTILS_TEST_ASSERT(da_find(nums, &key, test_i32_eq) == 1,
+                    "Find did not return the first match.");
+
+  i32 missing = 7;
+  HTILS_TEST_ASSERT(da_find(nums, &missing, test_i32_eq) == -1,
+                    "Find found a key that is not there.");
+
+  string **strs = {0};
+  da_new(arena, strs, 1);
+  da_append(arena, strs, string_from_cstr(arena, "meow"));
+  da_append(arena, strs, string_from_cstr(arena, "moo"));
+
+  string *needle = string_from_cstr(arena, "moo");
+  HTILS_TEST_ASSERT(da_find(strs, needle, test_string_ptr_eq) == 1,
+                    "Find on a string array did not return index 1.");
+
+  return HTILS_TEST_PASS;
+}
+
 //
 //
 //
@@ -469,6 +587,115 @@ HTILS_TEST(string_split_blanks) {
   HTILS_TEST_ASSERT(strs[1]->len == 1, "Second line length is not 1.");
   HTILS_TEST_ASSERT(memcmp(strs[1]->base, "b", 1) == 0,
                     "Second line is not 'b'.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_replace) {
+  string *str = string_from_cstr(arena, "hello world hello");
+  string *from = string_from_cstr(arena, "hello");
+  string *to = string_from_cstr(arena, "hi");
+
+  u64 len = string_replace(arena, str, from, to);
+  HTILS_TEST_ASSERT(len == 11, "Replaced string length is not 11.");
+  HTILS_TEST_ASSERT(memcmp(str->base, "hi world hi", 11) == 0,
+                    "String was not replaced properly.");
+
+  string *grow = string_from_cstr(arena, "a.b");
+  string *dot = string_from_cstr(arena, ".");
+  string *double_colon = string_from_cstr(arena, "::");
+  len = string_replace(arena, grow, dot, double_colon);
+  HTILS_TEST_ASSERT(len == 4, "Grown string length is not 4.");
+  HTILS_TEST_ASSERT(memcmp(grow->base, "a::b", 4) == 0,
+                    "Grown string was not replaced properly.");
+
+  string *adjacent = string_from_cstr(arena, "aaaa");
+  string *pair = string_from_cstr(arena, "aa");
+  string *single = string_from_cstr(arena, "b");
+  len = string_replace(arena, adjacent, pair, single);
+  HTILS_TEST_ASSERT(len == 2, "Adjacent matches were not replaced once each.");
+  HTILS_TEST_ASSERT(memcmp(adjacent->base, "bb", 2) == 0,
+                    "Adjacent matches overlapped.");
+
+  string *untouched = string_from_cstr(arena, "no match here");
+  u8 *base_before = untouched->base;
+  string *missing = string_from_cstr(arena, "zz");
+  len = string_replace(arena, untouched, missing, single);
+  HTILS_TEST_ASSERT(len == 13, "String without a match changed length.");
+  HTILS_TEST_ASSERT(untouched->base == base_before,
+                    "String without a match was reallocated.");
+
+  string *short_str = string_from_cstr(arena, "ab");
+  string *long_from = string_from_cstr(arena, "abcd");
+  len = string_replace(arena, short_str, long_from, single);
+  HTILS_TEST_ASSERT(len == 2, "String shorter than 'from' changed length.");
+  HTILS_TEST_ASSERT(memcmp(short_str->base, "ab", 2) == 0,
+                    "String shorter than 'from' changed contents.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_join) {
+  string **parts = {0};
+  da_new(arena, parts, 1);
+
+  string *one = string_from_cstr(arena, "a");
+  string *two = string_from_cstr(arena, "b");
+  string *three = string_from_cstr(arena, "c");
+  da_append(arena, parts, one);
+  da_append(arena, parts, two);
+  da_append(arena, parts, three);
+
+  string *sep = string_from_cstr(arena, "-");
+  string *joined = string_join(arena, parts, sep);
+  HTILS_TEST_ASSERT(joined->len == 5, "Joined string length is not 5.");
+  HTILS_TEST_ASSERT(memcmp(joined->base, "a-b-c", 5) == 0,
+                    "Strings were not joined properly.");
+
+  string **solo = {0};
+  da_new(arena, solo, 1);
+  da_append(arena, solo, one);
+
+  string *alone = string_join(arena, solo, sep);
+  HTILS_TEST_ASSERT(alone->len == 1, "Single part joined with a separator.");
+  HTILS_TEST_ASSERT(memcmp(alone->base, "a", 1) == 0,
+                    "Single part was not joined properly.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_to_lower) {
+  string *str = string_from_cstr(arena, "HeLLo 123!");
+  string_to_lower(str);
+  HTILS_TEST_ASSERT(memcmp(str->base, "hello 123!", 10) == 0,
+                    "String was not lowered properly.");
+
+  string *raw = string_new(arena, 3);
+  raw->base[0] = 0xE9;
+  raw->base[1] = 'A';
+  raw->base[2] = 0xFF;
+  string_to_lower(raw);
+  HTILS_TEST_ASSERT(raw->base[0] == 0xE9, "High byte was changed.");
+  HTILS_TEST_ASSERT(raw->base[1] == 'a', "ASCII letter was not lowered.");
+  HTILS_TEST_ASSERT(raw->base[2] == 0xFF, "High byte was changed.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_to_upper) {
+  string *str = string_from_cstr(arena, "hellO 123!");
+  string_to_upper(str);
+  HTILS_TEST_ASSERT(memcmp(str->base, "HELLO 123!", 10) == 0,
+                    "String was not converted to upper case.");
+
+  string *raw = string_new(arena, 3);
+  raw->base[0] = 0xE9;
+  raw->base[1] = 'a';
+  raw->base[2] = 0xFF;
+  string_to_upper(raw);
+  HTILS_TEST_ASSERT(raw->base[0] == 0xE9, "High byte was changed.");
+  HTILS_TEST_ASSERT(raw->base[1] == 'A', "ASCII letter was not uppered.");
+  HTILS_TEST_ASSERT(raw->base[2] == 0xFF, "High byte was changed.");
 
   return HTILS_TEST_PASS;
 }
@@ -1487,6 +1714,179 @@ HTILS_TEST(parse_cli) {
   return HTILS_TEST_PASS;
 }
 
+static i32 test_i32_cmp(const void *a, const void *b) {
+  i32 left = *(const i32 *)a;
+  i32 right = *(const i32 *)b;
+  return (left > right) - (left < right);
+}
+
+typedef struct {
+  i32 key;
+  i32 seq;
+} test_pair_t;
+
+static i32 test_pair_cmp(const void *a, const void *b) {
+  i32 left = ((const test_pair_t *)a)->key;
+  i32 right = ((const test_pair_t *)b)->key;
+  return (left > right) - (left < right);
+}
+
+HTILS_TEST(sort_patterns) {
+  i32 ascending[] = {1, 2, 3, 4, 5, 6};
+  i32 descending[] = {6, 5, 4, 3, 2, 1};
+  i32 equal[] = {4, 4, 4, 4, 4};
+  i32 duplicates[] = {3, 1, 2, 1, 3, 3, 2, 0};
+  i32 organ[] = {1, 2, 3, 4, 5, 4, 3, 2, 1};
+  i32 *none = null;
+
+  sort_unstable(ascending, 6, sizeof(i32), test_i32_cmp);
+  sort_unstable(descending, 6, sizeof(i32), test_i32_cmp);
+  sort_unstable(equal, 5, sizeof(i32), test_i32_cmp);
+  sort_unstable(duplicates, 8, sizeof(i32), test_i32_cmp);
+  sort_unstable(organ, 9, sizeof(i32), test_i32_cmp);
+  sort_unstable(none, 0, sizeof(i32), test_i32_cmp);
+  da_sort(none, test_i32_cmp);
+  da_sort_stable(arena, none, test_i32_cmp);
+
+  for (u64 i = 1; i < 6; i++)
+    HTILS_TEST_ASSERT(ascending[i - 1] <= ascending[i] &&
+                          descending[i - 1] <= descending[i],
+                      "Sorted and reversed input did not sort.");
+  for (u64 i = 1; i < 5; i++)
+    HTILS_TEST_ASSERT(equal[i - 1] == equal[i], "Equal input changed.");
+  for (u64 i = 1; i < 8; i++)
+    HTILS_TEST_ASSERT(duplicates[i - 1] <= duplicates[i],
+                      "Duplicate-heavy input did not sort.");
+  for (u64 i = 1; i < 9; i++)
+    HTILS_TEST_ASSERT(organ[i - 1] <= organ[i], "Pipe organ did not sort.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(sort_stable_patterns) {
+  i32 ascending[] = {1, 2, 3, 4, 5, 6};
+  i32 descending[] = {6, 5, 4, 3, 2, 1};
+  i32 equal[] = {4, 4, 4, 4, 4};
+  i32 duplicates[] = {3, 1, 2, 1, 3, 3, 2, 0};
+  i32 organ[] = {1, 2, 3, 4, 5, 4, 3, 2, 1};
+
+  sort_stable(arena, ascending, 6, sizeof(i32), test_i32_cmp);
+  sort_stable(arena, descending, 6, sizeof(i32), test_i32_cmp);
+  sort_stable(arena, equal, 5, sizeof(i32), test_i32_cmp);
+  sort_stable(arena, duplicates, 8, sizeof(i32), test_i32_cmp);
+  sort_stable(arena, organ, 9, sizeof(i32), test_i32_cmp);
+
+  for (u64 i = 1; i < 6; i++)
+    HTILS_TEST_ASSERT(ascending[i - 1] <= ascending[i] &&
+                          descending[i - 1] <= descending[i],
+                      "Sorted and reversed input did not sort.");
+  for (u64 i = 1; i < 5; i++)
+    HTILS_TEST_ASSERT(equal[i - 1] == equal[i], "Equal input changed.");
+  for (u64 i = 1; i < 8; i++)
+    HTILS_TEST_ASSERT(duplicates[i - 1] <= duplicates[i],
+                      "Duplicate-heavy input did not sort.");
+  for (u64 i = 1; i < 9; i++)
+    HTILS_TEST_ASSERT(organ[i - 1] <= organ[i], "Pipe organ did not sort.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(sort_random_matches_qsort) {
+  const u64 n = 10000;
+  i32 *reference = arena_alloc(arena, i32, n);
+  i32 *expected = arena_alloc(arena, i32, n);
+  i32 *items = null;
+  da_new(arena, items, n);
+
+  srand(1234);
+  for (u64 i = 0; i < n; i++) {
+    i32 value = (i32)(rand() % 20001) - 10000;
+    reference[i] = value;
+    expected[i] = value;
+    da_append(arena, items, value);
+  }
+
+  qsort(reference, n, sizeof(i32), test_i32_cmp);
+
+  sort_unstable(items, n, sizeof(i32), test_i32_cmp);
+  HTILS_TEST_ASSERT(memcmp(items, reference, n * sizeof(i32)) == 0,
+                    "Unstable sort does not match qsort.");
+
+  for (u64 i = 0; i < n; i++)
+    items[i] = expected[i];
+  sort_stable(arena, items, n, sizeof(i32), test_i32_cmp);
+  HTILS_TEST_ASSERT(memcmp(items, reference, n * sizeof(i32)) == 0,
+                    "Stable sort does not match qsort.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(sort_stable_keyed) {
+  const u64 n = 2000;
+  test_pair_t *pairs = null;
+  da_new(arena, pairs, n);
+
+  srand(99);
+  for (u64 i = 0; i < n; i++)
+    da_append(arena, pairs,
+              ((test_pair_t){.key = (i32)(rand() % 8), .seq = (i32)i}));
+
+  sort_stable(arena, pairs, n, sizeof(test_pair_t), test_pair_cmp);
+
+  for (u64 i = 1; i < n; i++) {
+    HTILS_TEST_ASSERT(pairs[i - 1].key <= pairs[i].key,
+                      "Stable sort is not ordered.");
+    if (pairs[i - 1].key == pairs[i].key)
+      HTILS_TEST_ASSERT(pairs[i - 1].seq < pairs[i].seq,
+                        "Equal keys lost their order.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(stringcmpl_ordering) {
+  string *apple = HTILS_STR("apple");
+  string *apples = HTILS_STR("apples");
+  string *banana = HTILS_STR("banana");
+  string empty = {.base = (u8 *)"", .len = 0};
+
+  HTILS_TEST_ASSERT(stringcmpl(apple, apples) < 0,
+                    "A prefix must sort before the longer string.");
+  HTILS_TEST_ASSERT(stringcmpl(apple, banana) < 0,
+                    "Lexicographic order is wrong.");
+  HTILS_TEST_ASSERT(stringcmpl(banana, apple) > 0,
+                    "Lexicographic order is not antisymmetric.");
+  HTILS_TEST_ASSERT(stringcmpl(apple, apple) == 0,
+                    "A string must equal itself.");
+  HTILS_TEST_ASSERT(stringcmpl(&empty, apple) < 0,
+                    "An empty string must sort first.");
+  HTILS_TEST_ASSERT(stringcmpl(&empty, &empty) == 0,
+                    "Two empty strings must compare equal.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_darray_sort) {
+  string **items = null;
+  da_new(arena, items, 4);
+
+  da_append(arena, items, HTILS_STR("pear"));
+  da_append(arena, items, HTILS_STR("apple"));
+  da_append(arena, items, HTILS_STR("banana"));
+  da_append(arena, items, HTILS_STR("apple"));
+
+  string_darray_sort(items);
+
+  cstr *expected[] = {"apple", "apple", "banana", "pear"};
+  for (u64 i = 0; i < 4; i++) {
+    string want = {.base = (u8 *)expected[i], .len = strlen(expected[i])};
+    HTILS_TEST_ASSERT(stringcmpl(items[i], &want) == 0,
+                      "String darray is not sorted.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
 int main(int argc, cstr **argv) {
   arena_t *arena = arena_new(MiB(1), KiB(128));
   u32 failures = 0;
@@ -1497,6 +1897,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(string_dup);
   HTILS_TEST_RUN(string_from_cstr);
   HTILS_TEST_RUN(string_to_cstr);
+  HTILS_TEST_RUN(string_dup_to_cstr);
   HTILS_TEST_RUN(string_concat);
   HTILS_TEST_RUN(string_concatb);
   HTILS_TEST_RUN(string_concatf);
@@ -1514,9 +1915,17 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(da_pop);
   HTILS_TEST_RUN(da_last);
   HTILS_TEST_RUN(da_clear);
+  HTILS_TEST_RUN(da_insert);
+  HTILS_TEST_RUN(da_remove_at);
+  HTILS_TEST_RUN(da_find);
 
   HTILS_TEST_RUN(string_split);
   HTILS_TEST_RUN(string_split_blanks);
+
+  HTILS_TEST_RUN(string_replace);
+  HTILS_TEST_RUN(string_join);
+  HTILS_TEST_RUN(string_to_lower);
+  HTILS_TEST_RUN(string_to_upper);
 
 #ifndef HTILS_THREAD_SAFE
 
@@ -1586,6 +1995,13 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(cli_new);
   HTILS_TEST_RUN(cli_add);
   HTILS_TEST_RUN(parse_cli);
+
+  HTILS_TEST_RUN(sort_patterns);
+  HTILS_TEST_RUN(sort_stable_patterns);
+  HTILS_TEST_RUN(sort_random_matches_qsort);
+  HTILS_TEST_RUN(sort_stable_keyed);
+  HTILS_TEST_RUN(stringcmpl_ordering);
+  HTILS_TEST_RUN(string_darray_sort);
 
   htils_cli_t *cli =
       cli_new(arena, argc, argv, HTILS_STR("Test cli"),
