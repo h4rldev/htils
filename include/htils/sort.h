@@ -51,7 +51,7 @@ typedef i32 (*sort_cmp_t)(const void *a, const void *b);
  * @param elem_size The size of one element in bytes.
  * @param cmp The comparator to order elements with.
  *
- * @see \ref sort_stable(), \ref darray_sort()
+ * @see \ref sort_stable(), \ref da_sort()
  */
 void sort_unstable(void *base, u64 len, u64 elem_size, sort_cmp_t cmp);
 
@@ -83,7 +83,7 @@ void sort_unstable(void *base, u64 len, u64 elem_size, sort_cmp_t cmp);
  * @param elem_size The size of one element in bytes.
  * @param cmp The comparator to order elements with.
  *
- * @see \ref sort_unstable(), \ref darray_sort_stable()
+ * @see \ref sort_unstable(), \ref da_sort_stable()
  */
 void sort_stable(arena_t *arena, void *base, u64 len, u64 elem_size,
                  sort_cmp_t cmp);
@@ -141,7 +141,7 @@ void sort_stable(arena_t *arena, void *base, u64 len, u64 elem_size,
  * @brief Compares two elements of a dynamic array of \ref string pointers.
  *
  * @details Dereferences both elements and hands them to \ref stringcmpl(), so
- * it can be used with \ref darray_sort() and \ref darray_sort_stable().
+ * it can be used with \ref da_sort() and \ref da_sort_stable().
  *
  * @pre @c a and @c b must be valid and cannot be `null`.
  *
@@ -161,7 +161,7 @@ static inline i32 string__cmp_ptr(const void *a, const void *b) {
 /**
  * @brief Sorts a dynamic array of \ref string pointers by contents.
  *
- * @details Expands to \ref darray_sort() with \ref string__cmp_ptr() as the
+ * @details Expands to \ref da_sort() with \ref string__cmp_ptr() as the
  * comparator.
  *
  * @param darray The dynamic array of \ref string pointers to sort.
@@ -177,7 +177,7 @@ static inline i32 string__cmp_ptr(const void *a, const void *b) {
 /**
  * @brief Sorts a dynamic array of \ref string pointers by contents, stably.
  *
- * @details Expands to \ref darray_sort_stable() with \ref string__cmp_ptr() as
+ * @details Expands to \ref da_sort_stable() with \ref string__cmp_ptr() as
  * the comparator.
  *
  * @param arena The \ref arena to allocate the sort scratch buffer from.
