@@ -145,4 +145,38 @@ stringmap_result_t sm_kill(stringmap_t *map, const string *key);
  */
 void *sm_get(stringmap_t *map, const string *key);
 
+//
+//
+//
+
+/**
+ * @brief The visitor callback for \ref sm_foreach().
+ *
+ * @details Called once per occupied entry. Its `state` is always
+ * `OCCUPIED`.
+ *
+ * @param entry The entry being visited.
+ * @param userdata The opaque pointer given to \ref sm_foreach().
+ *
+ * @return `true` to keep walking, or `false` to stop.
+ */
+typedef b32 (*sm_visit_t)(const stringmap_entry_t *entry, void *userdata);
+
+/**
+ * @brief Calls @c visit for every occupied entry.
+ *
+ * @details Walks the entry table in slot order, which is hash order, not
+ * insertion order. The walk stops as soon as @c visit returns `false`.
+ *
+ * @note Do not insert into or kill entries of @c map from inside @c visit; a
+ * grow reallocates the table and invalidates @c entry.
+ *
+ * @pre @c map and @c visit must be valid and cannot be `null`.
+ *
+ * @param map The \ref stringmap to walk.
+ * @param visit The callback to call once per occupied entry.
+ * @param userdata An opaque pointer handed to @c visit unchanged.
+ */
+void sm_foreach(stringmap_t *map, sm_visit_t visit, void *userdata);
+
 #endif // !HTILS_STRINGMAP_H

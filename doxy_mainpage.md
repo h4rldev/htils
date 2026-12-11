@@ -53,6 +53,16 @@ space. Sort a dynamic array with \ref da_sort or \ref da_sort_stable;
 \ref string_darray_sort and \ref string_darray_sort_stable order an array of
 \ref string pointers through \ref stringcmpl.
 
+## Math (\ref htils/math.h "htils/math.h")
+
+`f32` vector and matrix math. \ref vec2, \ref vec3, \ref vec4, \ref quat, and a
+column-major \ref mat4, where `mat4_mul(a, b)` applies `b` first. Vectors add,
+subtract, scale, and dot, with \ref vec3_cross plus length and normalize per
+type; \ref mat4_mul composes \ref mat4_translate, \ref mat4_scale,
+\ref mat4_rotate, \ref mat4_look_at, and the OpenGL clip-space
+\ref mat4_perspective and \ref mat4_ortho; the scalars are \ref f32_clamp,
+\ref f32_lerp, \ref f32_radians and \ref f32_degrees.
+
 ## File IO (\ref htils/file.h "htils/file.h")
 
 Read a whole file with \ref read_file (or \ref read_file_bytes for a prefix) and

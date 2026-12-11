@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -8,6 +9,7 @@
 #include <htils/darray.h>
 #include <htils/dotenv.h>
 #include <htils/file.h>
+#include <htils/math.h>
 #include <htils/path.h>
 #include <htils/sort.h>
 #include <htils/string.h>
@@ -1132,6 +1134,67 @@ HTILS_TEST(stringmap_get_after_kill) {
 //
 //
 
+typedef struct test_visit_sum {
+  u64 seen;
+  u64 bytes;
+  u64 stop_after;
+} test_visit_sum_t;
+
+static b32 test_visit_sum_fn(const stringmap_entry_t *entry, void *userdata) {
+  test_visit_sum_t *sum = userdata;
+  const string *value = entry->value;
+
+  sum->seen++;
+  sum->bytes += value->len;
+
+  return sum->seen < sum->stop_after;
+}
+
+//
+//
+//
+
+HTILS_TEST(stringmap_foreach) {
+  stringmap_t *map = sm_new(arena, 8);
+  test_visit_sum_t sum = {0};
+
+  sum.stop_after = UINT64_MAX;
+  sm_foreach(map, test_visit_sum_fn, &sum);
+  HTILS_TEST_ASSERT(sum.seen == 0, "Empty map visited entries.");
+
+  string *keys[3] = {string_from_cstr(arena, "a"), string_from_cstr(arena, "b"),
+                     string_from_cstr(arena, "c")};
+  string *vals[3] = {string_from_cstr(arena, "one"),
+                     string_from_cstr(arena, "two"),
+                     string_from_cstr(arena, "three")};
+
+  for (u64 i = 0; i < 3; i++)
+    sm_insert(map, keys[i], vals[i]);
+
+  sm_foreach(map, test_visit_sum_fn, &sum);
+  HTILS_TEST_ASSERT(sum.seen == 3, "Walk did not visit every entry.");
+  HTILS_TEST_ASSERT(sum.bytes == 11, "Walk summed the values wrong.");
+
+  sum.seen = 0;
+  sum.bytes = 0;
+  sum.stop_after = 2;
+  sm_foreach(map, test_visit_sum_fn, &sum);
+  HTILS_TEST_ASSERT(sum.seen == 2, "Walk ignored the stop in the visitor.");
+
+  sm_kill(map, keys[1]);
+  sum.seen = 0;
+  sum.bytes = 0;
+  sum.stop_after = UINT64_MAX;
+  sm_foreach(map, test_visit_sum_fn, &sum);
+  HTILS_TEST_ASSERT(sum.seen == 2, "Walk visited a killed entry.");
+
+  return HTILS_TEST_PASS;
+}
+
+//
+//
+//
+
 HTILS_TEST(path_canonical) {
   string *path = string_from_cstr(arena, "./src/testing/htils/main.c");
   HTILS_TEST_ASSERT(path, "Path is null.");
@@ -1887,6 +1950,152 @@ HTILS_TEST(string_darray_sort) {
   return HTILS_TEST_PASS;
 }
 
+static b32 test_near(f32 actual, f32 expected) {
+  return fabsf(actual - expected) < 1e-5f;
+}
+
+static b32 test_vec3_near(vec3 actual, vec3 expected) {
+  return test_near(actual.x, expected.x) && test_near(actual.y, expected.y) &&
+         test_near(actual.z, expected.z);
+}
+
+HTILS_TEST(math_scalars) {
+  HTILS_TEST_ASSERT(f32_clamp(-1.0f, 0.0f, 10.0f) == 0.0f,
+                    "Clamp did not raise.");
+  HTILS_TEST_ASSERT(f32_clamp(5.0f, 0.0f, 10.0f) == 5.0f,
+                    "Clamp moved a value inside the range.");
+  HTILS_TEST_ASSERT(f32_clamp(11.0f, 0.0f, 10.0f) == 10.0f,
+                    "Clamp did not lower.");
+  HTILS_TEST_ASSERT(f32_lerp(0.0f, 10.0f, 0.25f) == 2.5f,
+                    "Lerp is not linear.");
+  HTILS_TEST_ASSERT(test_near(f32_degrees(f32_radians(180.0f)), 180.0f),
+                    "Degrees and radians do not round trip.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(math_vectors) {
+  vec2 a = {1.0f, 2.0f};
+  vec2 b = {3.0f, 4.0f};
+  vec2 sum = vec2_add(a, b);
+  HTILS_TEST_ASSERT(sum.x == 4.0f && sum.y == 6.0f, "Vec2 add is wrong.");
+  HTILS_TEST_ASSERT(vec2_dot(a, b) == 11.0f, "Vec2 dot is wrong.");
+  HTILS_TEST_ASSERT(vec2_scale(a, 2.0f).y == 4.0f, "Vec2 scale is wrong.");
+
+  vec3 x = {1.0f, 0.0f, 0.0f};
+  vec3 y = {0.0f, 1.0f, 0.0f};
+  HTILS_TEST_ASSERT(test_vec3_near(vec3_cross(x, y), (vec3){0.0f, 0.0f, 1.0f}),
+                    "Cross product is not right handed.");
+  HTILS_TEST_ASSERT(vec3_length((vec3){3.0f, 4.0f, 0.0f}) == 5.0f,
+                    "Vec3 length is wrong.");
+  HTILS_TEST_ASSERT(
+      test_near(vec3_length(vec3_normalize((vec3){1.0f, 2.0f, 2.0f})), 1.0f),
+      "Vec3 normalize did not produce a unit vector.");
+  HTILS_TEST_ASSERT(test_vec3_near(vec3_normalize((vec3){0.0f, 0.0f, 0.0f}),
+                                   (vec3){0.0f, 0.0f, 0.0f}),
+                    "Vec3 normalize did not leave a zero vector alone.");
+
+  vec4 c = {1.0f, 2.0f, 3.0f, 4.0f};
+  HTILS_TEST_ASSERT(vec4_dot(c, c) == 30.0f, "Vec4 dot is wrong.");
+  HTILS_TEST_ASSERT(vec4_length((vec4){0.0f, 3.0f, 4.0f, 0.0f}) == 5.0f,
+                    "Vec4 length is wrong.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(math_matrices) {
+  mat4 identity = mat4_identity();
+  mat4 product = mat4_mul(identity, identity);
+  HTILS_TEST_ASSERT(product.m[0] == 1.0f && product.m[5] == 1.0f &&
+                        product.m[10] == 1.0f && product.m[15] == 1.0f,
+                    "Identity times identity is not the identity.");
+
+  vec3 moved = mat4_mul_point(mat4_translate((vec3){1.0f, 2.0f, 3.0f}),
+                              (vec3){0.0f, 0.0f, 0.0f});
+  HTILS_TEST_ASSERT(test_vec3_near(moved, (vec3){1.0f, 2.0f, 3.0f}),
+                    "Translation did not move the origin.");
+
+  mat4 scale_then_move = mat4_mul(mat4_translate((vec3){1.0f, 0.0f, 0.0f}),
+                                  mat4_scale((vec3){2.0f, 2.0f, 2.0f}));
+  HTILS_TEST_ASSERT(
+      test_vec3_near(mat4_mul_point(scale_then_move, (vec3){1.0f, 0.0f, 0.0f}),
+                     (vec3){3.0f, 0.0f, 0.0f}),
+      "Matrix multiplication applies the right hand side first.");
+
+  mat4 quarter = mat4_rotate(f32_radians(90.0f), (vec3){0.0f, 0.0f, 1.0f});
+  HTILS_TEST_ASSERT(
+      test_vec3_near(mat4_mul_point(quarter, (vec3){1.0f, 0.0f, 0.0f}),
+                     (vec3){0.0f, 1.0f, 0.0f}),
+      "Rotation by 90 degrees around z is wrong.");
+
+  mat4 projection = mat4_perspective(f32_radians(60.0f), 1.5f, 1.0f, 100.0f);
+  vec4 near_point = mat4_mul_vec4(projection, (vec4){0.0f, 0.0f, -1.0f, 1.0f});
+  vec4 far_point = mat4_mul_vec4(projection, (vec4){0.0f, 0.0f, -100.0f, 1.0f});
+  HTILS_TEST_ASSERT(test_near(near_point.z / near_point.w, -1.0f),
+                    "Perspective did not map the near plane to -1.");
+  HTILS_TEST_ASSERT(test_near(far_point.z / far_point.w, 1.0f),
+                    "Perspective did not map the far plane to 1.");
+
+  mat4 ortho = mat4_ortho(-1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 100.0f);
+  HTILS_TEST_ASSERT(
+      test_near(mat4_mul_point(ortho, (vec3){-1.0f, 1.0f, -1.0f}).x, -1.0f),
+      "Ortho did not map the left edge to -1.");
+  HTILS_TEST_ASSERT(
+      test_near(mat4_mul_point(ortho, (vec3){1.0f, -1.0f, -100.0f}).z, 1.0f),
+      "Ortho did not map the far plane to 1.");
+
+  mat4 combined = mat4_mul(
+      mat4_translate((vec3){3.0f, -2.0f, 5.0f}),
+      mat4_mul(mat4_rotate(f32_radians(30.0f), (vec3){0.0f, 1.0f, 0.0f}),
+               mat4_scale((vec3){2.0f, 2.0f, 2.0f})));
+  mat4 back = mat4_mul(combined, mat4_inverse(combined));
+  HTILS_TEST_ASSERT(
+      test_near(back.m[0], 1.0f) && test_near(back.m[5], 1.0f) &&
+          test_near(back.m[10], 1.0f) && test_near(back.m[12], 0.0f) &&
+          test_near(back.m[13], 0.0f) && test_near(back.m[14], 0.0f),
+      "A matrix times its inverse is not the identity.");
+  HTILS_TEST_ASSERT(test_near(mat4_inverse((mat4){.m = {0}}).m[0], 1.0f),
+                    "The inverse of a singular matrix is not the identity.");
+
+  vec3 seen = mat4_mul_point(mat4_look_at((vec3){0.0f, 0.0f, 5.0f},
+                                          (vec3){0.0f, 0.0f, 0.0f},
+                                          (vec3){0.0f, 1.0f, 0.0f}),
+                             (vec3){0.0f, 0.0f, 0.0f});
+  HTILS_TEST_ASSERT(test_vec3_near(seen, (vec3){0.0f, 0.0f, -5.0f}),
+                    "Look at does not place the target five units ahead.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(math_quat) {
+  quat turn = quat_axis_angle(f32_radians(90.0f), (vec3){0.0f, 0.0f, 1.0f});
+  HTILS_TEST_ASSERT(
+      test_vec3_near(quat_rotate_vec3(turn, (vec3){1.0f, 0.0f, 0.0f}),
+                     (vec3){0.0f, 1.0f, 0.0f}),
+      "Quaternion rotation by 90 degrees around z is wrong.");
+
+  mat4 from_quat = quat_to_mat4(turn);
+  mat4 from_angle = mat4_rotate(f32_radians(90.0f), (vec3){0.0f, 0.0f, 1.0f});
+  HTILS_TEST_ASSERT(test_near(from_quat.m[0], from_angle.m[0]) &&
+                        test_near(from_quat.m[1], from_angle.m[1]) &&
+                        test_near(from_quat.m[4], from_angle.m[4]) &&
+                        test_near(from_quat.m[5], from_angle.m[5]),
+                    "Quaternion and axis angle matrices disagree.");
+
+  quat composed = quat_mul(turn, quat_identity());
+  HTILS_TEST_ASSERT(test_near(composed.w, turn.w) &&
+                        test_near(composed.z, turn.z),
+                    "Multiplying by the identity changed the rotation.");
+
+  quat scaled = (quat){0.0f, 0.0f, 2.0f, 2.0f};
+  HTILS_TEST_ASSERT(test_near(quat_normalize(scaled).w, 0.70710678f),
+                    "Quaternion normalize is wrong.");
+  HTILS_TEST_ASSERT(quat_normalize((quat){0}).w == 1.0f,
+                    "A zero quaternion did not become the identity.");
+
+  return HTILS_TEST_PASS;
+}
+
 int main(int argc, cstr **argv) {
   arena_t *arena = arena_new(MiB(1), KiB(128));
   u32 failures = 0;
@@ -1965,6 +2174,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(stringmap_kill);
   HTILS_TEST_RUN(stringmap_get);
   HTILS_TEST_RUN(stringmap_get_after_kill);
+  HTILS_TEST_RUN(stringmap_foreach);
 
   HTILS_TEST_RUN(path_canonical);
   HTILS_TEST_RUN(path_basename);
@@ -2002,6 +2212,11 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(sort_stable_keyed);
   HTILS_TEST_RUN(stringcmpl_ordering);
   HTILS_TEST_RUN(string_darray_sort);
+
+  HTILS_TEST_RUN(math_scalars);
+  HTILS_TEST_RUN(math_vectors);
+  HTILS_TEST_RUN(math_matrices);
+  HTILS_TEST_RUN(math_quat);
 
   htils_cli_t *cli =
       cli_new(arena, argc, argv, HTILS_STR("Test cli"),

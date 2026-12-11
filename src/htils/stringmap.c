@@ -253,3 +253,17 @@ void *sm_get(stringmap_t *map, const string *key) {
   }
   return null;
 }
+
+void sm_foreach(stringmap_t *map, sm_visit_t visit, void *userdata) {
+  htils_assert(map != null && "stringmap cannot be null.");
+  htils_assert(visit != null && "Visitor cannot be null.");
+
+  for (u64 i = 0; i < map->capacity; i++) {
+    stringmap_entry_t *entry = &map->entries[i];
+    if (entry->state != OCCUPIED)
+      continue;
+
+    if (!visit(entry, userdata))
+      return;
+  }
+}
