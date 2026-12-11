@@ -64,6 +64,32 @@ static void worker_result(void *userdata, arena_t *scratch) {
 
 #define REMOVE false
 
+static const cstr *test_assert_eq_probe(void) {
+  HTILS_TEST_ASSERT_EQ(1, 2);
+  return HTILS_TEST_PASS;
+}
+
+static const cstr *test_assert_eq_msg_probe(void) {
+  HTILS_TEST_ASSERT_EQ_MSG(1u, 2u, "counter mismatch");
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(test_assert_eq) {
+  HTILS_TEST_ASSERT_EQ(3, 3);
+  HTILS_TEST_ASSERT_EQ((u64)7, (u64)7);
+  HTILS_TEST_ASSERT_EQ(1.5f, 1.5f);
+
+  const cstr *plain = test_assert_eq_probe();
+  HTILS_TEST_ASSERT(plain && strstr(plain, "expected 2") &&
+                        strstr(plain, "got 1"),
+                    "Equal assert did not print both values.");
+  const cstr *with_msg = test_assert_eq_msg_probe();
+  HTILS_TEST_ASSERT(with_msg && strstr(with_msg, "counter mismatch"),
+                    "Equal assert did not append the message.");
+
+  return HTILS_TEST_PASS;
+}
+
 HTILS_TEST(string_new) {
   string *str = string_new(arena, 4);
 
@@ -2137,6 +2163,8 @@ int main(int argc, cstr **argv) {
   u32 failures = 0;
   u32 skips = 0;
   u32 test_count = 0;
+
+  HTILS_TEST_RUN(test_assert_eq);
 
   HTILS_TEST_RUN(string_new);
   HTILS_TEST_RUN(string_dup);
