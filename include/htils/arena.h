@@ -17,6 +17,10 @@
 #define MiB(bytes) ((u64)bytes << 20)
 #define GiB(bytes) ((u64)bytes << 30)
 
+//
+//
+//
+
 #ifndef HTILS_THREAD_SAFE
 /**
  * @brief An arena.
@@ -26,19 +30,25 @@ typedef struct arena {
   u64 committed;  /**< The size of the initially committed region. */
   u64 pos;        /**< The current position of the heap. */
   u64 commit_pos; /**< The current position of the committed heap. */
+  u64 peak;       /**< The largest used size since creation. */
 } arena_t;
 #else
 /**
  * @brief An atomic arena.
  */
 typedef struct arena {
-  u64 reserved;   /**< The size of the arena. */
-  u64 committed;  /**< The size of the initially committed region. */
-  atomic_u64 pos; /**< The current position of the heap. */
-  u64 commit_pos; /**< The current position of the committed heap. */
+  u64 reserved;    /**< The size of the arena. */
+  u64 committed;   /**< The size of the initially committed region. */
+  atomic_u64 pos;  /**< The current position of the heap. */
+  u64 commit_pos;  /**< The current position of the committed heap. */
+  atomic_u64 peak; /**< The largest used size since creation. */
   pthread_mutex_t commit_mtx; /**< The mutex for the committed position. */
 } arena_t;
 #endif
+
+//
+//
+//
 
 /**
  * @brief A temporary arena.
@@ -81,6 +91,10 @@ typedef struct temp_arena {
  * target="_blank">VirtualAlloc()</a>, \ref arena_free()
  */
 arena_t *arena_new(u64 reserve_size, u64 commit_size);
+
+//
+//
+//
 
 /**
  * @brief Frees an \ref arena.
@@ -131,6 +145,10 @@ void arena_free(arena_t *arena);
  */
 void *__arena_alloc(struct arena *arena, u64 size);
 
+//
+//
+//
+
 /**
  * @brief Allocates a chunk of zeroed memory from the \ref arena.
  *
@@ -151,6 +169,10 @@ void *__arena_alloc(struct arena *arena, u64 size);
  * @see \ref arena_alloc_zeroed()
  */
 void *__arena_alloc_zeroed(struct arena *arena, u64 size);
+
+//
+//
+//
 
 /**
  * @brief Deallocates a chunk of memory from the \ref arena.
@@ -198,6 +220,10 @@ void __arena_dealloc(struct arena *arena, u64 size);
 #define arena_alloc(arena, type, size)                                         \
   __arena_alloc(arena, sizeof(type) * size);
 
+//
+//
+//
+
 /**
  * @brief Allocates a chunk of zeroed memory from the \ref arena.
  *
@@ -219,6 +245,10 @@ void __arena_dealloc(struct arena *arena, u64 size);
  */
 #define arena_alloc_zeroed(arena, type, size)                                  \
   __arena_alloc_zeroed(arena, sizeof(type) * size);
+
+//
+//
+//
 
 /**
  * @brief Deallocates a chunk of memory from the \ref arena.
@@ -262,6 +292,10 @@ void __arena_dealloc(struct arena *arena, u64 size);
  */
 void arena_dealloc_to(arena_t *arena, u64 pos);
 
+//
+//
+//
+
 /**
  * @brief Clears the \ref arena.
  *
@@ -282,6 +316,58 @@ void arena_clear(arena_t *arena);
 //
 
 /**
+ * @brief A snapshot of an \ref arena's memory usage.
+ *
+ * @details All sizes are in bytes. @c committed includes the \ref arena
+ * header, @c used does not. The fields are read one at a time, so a snapshot
+ * taken while another thread allocates is consistent per field but not across
+ * fields.
+ *
+ * @see \ref arena_get_stats()
+ */
+typedef struct {
+  u64 reserved;  /**< The total bytes reserved from the OS. */
+  u64 committed; /**< The bytes currently committed, header included. */
+  u64 used;      /**< The bytes currently handed out, header excluded. */
+  u64 peak;      /**< The largest used size since creation. */
+} arena_stats_t;
+
+/**
+ * @brief Reads an \ref arena's memory usage.
+ *
+ * @details @c peak is monotonic: it is not lowered by \ref __arena_dealloc()
+ * or \ref arena_clear(), and it is not reset by anything.
+ *
+ * @pre @c arena must be valid and cannot be `null`.
+ *
+ * @param arena The \ref arena to read.
+ * @return The usage snapshot.
+ * @see \ref arena_print_stats()
+ */
+arena_stats_t arena_get_stats(arena_t *arena);
+
+//
+//
+//
+
+/**
+ * @brief Prints an \ref arena's memory usage to `stderr`.
+ *
+ * @details Writes one line naming the reserved, committed, used, and peak
+ * sizes in bytes.
+ *
+ * @pre @c arena must be valid and cannot be `null`.
+ *
+ * @param arena The \ref arena to print.
+ * @see \ref arena_get_stats()
+ */
+void arena_print_stats(arena_t *arena);
+
+//
+//
+//
+
+/**
  * @brief Creates a new \ref temp_arena.
  *
  * @details Snapshots the arena's current position, to be restored by
@@ -296,6 +382,10 @@ void arena_clear(arena_t *arena);
  * @see \ref temp_arena_free()
  */
 temp_arena_t temp_arena_new(arena_t *arena);
+
+//
+//
+//
 
 /**
  * @brief Frees a \ref temp_arena.

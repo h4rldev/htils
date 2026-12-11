@@ -1029,6 +1029,42 @@ HTILS_TEST(worker_result_survives) {
 
 #endif
 
+HTILS_TEST(arena_get_stats) {
+  arena_t *new_arena = arena_new(MiB(1), KiB(128));
+  arena_stats_t empty = arena_get_stats(new_arena);
+  HTILS_TEST_ASSERT(empty.reserved == MiB(1), "Reserved size is wrong.");
+  HTILS_TEST_ASSERT(empty.committed == KiB(128), "Committed size is wrong.");
+  HTILS_TEST_ASSERT(empty.used == 0, "A fresh arena is not empty.");
+  HTILS_TEST_ASSERT(empty.peak == 0, "A fresh arena has a peak.");
+
+  (void)arena_alloc(new_arena, char, 100);
+  arena_stats_t grown = arena_get_stats(new_arena);
+  HTILS_TEST_ASSERT(grown.used >= 100, "Used did not grow.");
+  HTILS_TEST_ASSERT(grown.peak == grown.used, "Peak did not follow used.");
+
+  temp_arena_t temp = temp_arena_new(new_arena);
+  (void)arena_alloc(new_arena, char, 5000);
+  arena_stats_t deep = arena_get_stats(new_arena);
+  temp_arena_free(temp);
+
+  arena_stats_t backed = arena_get_stats(new_arena);
+  HTILS_TEST_ASSERT(backed.used == grown.used, "Dealloc did not back off.");
+  HTILS_TEST_ASSERT(backed.peak == deep.peak, "Peak dropped after dealloc.");
+
+  arena_free(new_arena);
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(arena_print_stats) {
+  arena_t *new_arena = arena_new(MiB(1), KiB(128));
+  (void)arena_alloc(new_arena, char, 64);
+
+  arena_print_stats(new_arena);
+
+  arena_free(new_arena);
+  return HTILS_TEST_PASS;
+}
+
 //
 //
 //
@@ -2168,6 +2204,9 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(worker_result_survives);
 
 #endif
+
+  HTILS_TEST_RUN(arena_get_stats);
+  HTILS_TEST_RUN(arena_print_stats);
 
   HTILS_TEST_RUN(stringmap_new);
   HTILS_TEST_RUN(stringmap_insert);

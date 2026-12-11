@@ -1,6 +1,7 @@
 /***********************************/
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <htils/arena.h>
@@ -295,6 +296,7 @@ arena_t *arena_new(u64 reserve_size, u64 commit_size) {
   arena->committed = commit_size;
   arena->pos = ARENA_BASE_POS;
   arena->commit_pos = commit_size;
+  arena->peak = 0;
 
   return arena;
 }
@@ -332,8 +334,11 @@ void *__arena_alloc(struct arena *arena, u64 size) {
   }
 
   arena->pos = new_pos;
-  u8 *out = (u8 *)arena + pos_aligned;
+  u64 used = new_pos - ARENA_BASE_POS;
+  if (used > arena->peak)
+    arena->peak = used;
 
+  u8 *out = (u8 *)arena + pos_aligned;
   return (void *)out;
 }
 
@@ -385,6 +390,7 @@ arena_t *arena_new(u64 reserve_size, u64 commit_size) {
   arena->committed = commit_size;
   atomic_store(&arena->pos, ARENA_BASE_POS);
   arena->commit_pos = commit_size;
+  atomic_init(&arena->peak, 0);
   pthread_mutex_init(&arena->commit_mtx, null);
 
   return arena;
@@ -409,6 +415,12 @@ void *__arena_alloc(struct arena *arena, u64 size) {
     htils_assert(new_pos <= arena->reserved + ARENA_BASE_POS &&
                  "Arena is full.");
   } while (!atomic_compare_exchange_weak(&arena->pos, &old_pos, new_pos));
+
+  u64 used = new_pos - ARENA_BASE_POS;
+  u64 peak = atomic_load(&arena->peak);
+  while (used > peak)
+    if (atomic_compare_exchange_weak(&arena->peak, &peak, used))
+      break;
 
   if (new_pos > arena->commit_pos) {
     pthread_mutex_lock(&arena->commit_mtx);
@@ -501,4 +513,40 @@ void arena_clear(arena_t *arena) {
 #ifdef HTILS_THREAD_SAFE
   pthread_mutex_unlock(&arena->commit_mtx);
 #endif
+}
+
+arena_stats_t arena_get_stats(arena_t *arena) {
+#ifndef HTILS_THREAD_SAFE
+  htils_assert(arena && "Arena cannot be null.");
+#else
+  htils_assert(arena && "Atomic arena cannot be null.");
+#endif
+
+  arena_stats_t stats;
+  stats.reserved = arena->reserved;
+
+#ifndef HTILS_THREAD_SAFE
+  stats.committed = arena->commit_pos;
+  stats.used = arena->pos - ARENA_BASE_POS;
+  stats.peak = arena->peak;
+#else
+  pthread_mutex_lock(&arena->commit_mtx);
+  stats.committed = arena->commit_pos;
+  pthread_mutex_unlock(&arena->commit_mtx);
+  stats.used = atomic_load(&arena->pos) - ARENA_BASE_POS;
+  stats.peak = atomic_load(&arena->peak);
+#endif
+
+  if (stats.peak < stats.used)
+    stats.peak = stats.used;
+
+  return stats;
+}
+
+void arena_print_stats(arena_t *arena) {
+  arena_stats_t stats = arena_get_stats(arena);
+  fprintf(
+      stderr, "arena: reserved %llu, committed %llu, used %llu, peak %llu\n",
+      (unsigned long long)stats.reserved, (unsigned long long)stats.committed,
+      (unsigned long long)stats.used, (unsigned long long)stats.peak);
 }
