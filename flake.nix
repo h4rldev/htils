@@ -34,6 +34,13 @@
           pkgs.lib.removePrefix "lib"
           (pkgs.lib.removeSuffix ".so"
             (pkgs.lib.removeSuffix ".a" (baseNameOf artifact)));
+
+        # Only the debug profiles declare a tests block, so every package runs
+        # the debug suite, threadsafe or not.
+        testProfile =
+          if pkgs.lib.hasInfix "threadsafe" profile
+          then "htils-debug-threadsafe"
+          else "htils-debug";
       in
         pkgs.stdenv.mkDerivation {
           pname = name;
@@ -46,9 +53,16 @@
 
           buildPhase = ''
             runHook preBuild
-            conjure as ${profile} build
+            conjure as ${profile} build --no-progress
             doxygen
             runHook postBuild
+          '';
+
+          doCheck = true;
+          checkPhase = ''
+            runHook preCheck
+            conjure as ${testProfile} test --no-progress
+            runHook postCheck
           '';
 
           installPhase = ''
