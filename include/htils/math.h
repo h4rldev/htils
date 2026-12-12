@@ -20,6 +20,10 @@ typedef struct {
   f32 y; /**< The y component. */
 } vec2;
 
+//
+//
+//
+
 /**
  * @brief A three component vector of `f32`.
  *
@@ -32,6 +36,10 @@ typedef struct {
   f32 y; /**< The y component. */
   f32 z; /**< The z component. */
 } vec3;
+
+//
+//
+//
 
 /**
  * @brief A four component vector of `f32`.
@@ -47,6 +55,10 @@ typedef struct {
   f32 w; /**< The w component. */
 } vec4;
 
+//
+//
+//
+
 /**
  * @brief A rotation quaternion of `f32`.
  *
@@ -61,6 +73,10 @@ typedef struct {
   f32 z; /**< The z component of the vector part. */
   f32 w; /**< The scalar part. */
 } quat;
+
+//
+//
+//
 
 /**
  * @brief A 4x4 matrix of `f32` in column-major order.
@@ -94,6 +110,10 @@ typedef struct {
  */
 f32 f32_clamp(f32 value, f32 low, f32 high);
 
+//
+//
+//
+
 /**
  * @brief Linearly interpolates between two values.
  *
@@ -108,6 +128,10 @@ f32 f32_clamp(f32 value, f32 low, f32 high);
  */
 f32 f32_lerp(f32 from, f32 to, f32 t);
 
+//
+//
+//
+
 /**
  * @brief Converts degrees to radians.
  *
@@ -116,6 +140,10 @@ f32 f32_lerp(f32 from, f32 to, f32 t);
  * @see \ref f32_degrees()
  */
 f32 f32_radians(f32 degrees);
+
+//
+//
+//
 
 /**
  * @brief Converts radians to degrees.
@@ -126,6 +154,10 @@ f32 f32_radians(f32 degrees);
  */
 f32 f32_degrees(f32 radians);
 
+//
+//
+//
+
 /**
  * @brief Adds two 2D vectors.
  *
@@ -134,6 +166,10 @@ f32 f32_degrees(f32 radians);
  * @return The component-wise sum.
  */
 vec2 vec2_add(vec2 a, vec2 b);
+
+//
+//
+//
 
 /**
  * @brief Subtracts one 2D vector from another.
@@ -144,6 +180,10 @@ vec2 vec2_add(vec2 a, vec2 b);
  */
 vec2 vec2_sub(vec2 a, vec2 b);
 
+//
+//
+//
+
 /**
  * @brief Scales a 2D vector.
  *
@@ -153,6 +193,10 @@ vec2 vec2_sub(vec2 a, vec2 b);
  */
 vec2 vec2_scale(vec2 v, f32 scalar);
 
+//
+//
+//
+
 /**
  * @brief Computes the dot product of two 2D vectors.
  *
@@ -161,6 +205,10 @@ vec2 vec2_scale(vec2 v, f32 scalar);
  * @return The dot product.
  */
 f32 vec2_dot(vec2 a, vec2 b);
+
+//
+//
+//
 
 /**
  * @brief Computes the length of a 2D vector.
@@ -173,6 +221,10 @@ f32 vec2_dot(vec2 a, vec2 b);
  */
 f32 vec2_length(vec2 v);
 
+//
+//
+//
+
 /**
  * @brief Normalizes a 2D vector to unit length.
  *
@@ -184,6 +236,10 @@ f32 vec2_length(vec2 v);
  */
 vec2 vec2_normalize(vec2 v);
 
+//
+//
+//
+
 /**
  * @brief Adds two 3D vectors.
  *
@@ -192,6 +248,10 @@ vec2 vec2_normalize(vec2 v);
  * @return The component-wise sum.
  */
 vec3 vec3_add(vec3 a, vec3 b);
+
+//
+//
+//
 
 /**
  * @brief Subtracts one 3D vector from another.
@@ -202,6 +262,10 @@ vec3 vec3_add(vec3 a, vec3 b);
  */
 vec3 vec3_sub(vec3 a, vec3 b);
 
+//
+//
+//
+
 /**
  * @brief Scales a 3D vector.
  *
@@ -211,6 +275,10 @@ vec3 vec3_sub(vec3 a, vec3 b);
  */
 vec3 vec3_scale(vec3 v, f32 scalar);
 
+//
+//
+//
+
 /**
  * @brief Computes the dot product of two 3D vectors.
  *
@@ -219,6 +287,10 @@ vec3 vec3_scale(vec3 v, f32 scalar);
  * @return The dot product.
  */
 f32 vec3_dot(vec3 a, vec3 b);
+
+//
+//
+//
 
 /**
  * @brief Computes the cross product of two 3D vectors.
@@ -232,6 +304,10 @@ f32 vec3_dot(vec3 a, vec3 b);
  */
 vec3 vec3_cross(vec3 a, vec3 b);
 
+//
+//
+//
+
 /**
  * @brief Computes the length of a 3D vector.
  *
@@ -242,6 +318,10 @@ vec3 vec3_cross(vec3 a, vec3 b);
  * @see \ref vec3_normalize()
  */
 f32 vec3_length(vec3 v);
+
+//
+//
+//
 
 /**
  * @brief Normalizes a 3D vector to unit length.
@@ -254,6 +334,10 @@ f32 vec3_length(vec3 v);
  */
 vec3 vec3_normalize(vec3 v);
 
+//
+//
+//
+
 /**
  * @brief Adds two 4D vectors.
  *
@@ -262,6 +346,10 @@ vec3 vec3_normalize(vec3 v);
  * @return The component-wise sum.
  */
 vec4 vec4_add(vec4 a, vec4 b);
+
+//
+//
+//
 
 /**
  * @brief Subtracts one 4D vector from another.
@@ -272,6 +360,10 @@ vec4 vec4_add(vec4 a, vec4 b);
  */
 vec4 vec4_sub(vec4 a, vec4 b);
 
+//
+//
+//
+
 /**
  * @brief Scales a 4D vector.
  *
@@ -281,6 +373,10 @@ vec4 vec4_sub(vec4 a, vec4 b);
  */
 vec4 vec4_scale(vec4 v, f32 scalar);
 
+//
+//
+//
+
 /**
  * @brief Computes the dot product of two 4D vectors.
  *
@@ -289,6 +385,10 @@ vec4 vec4_scale(vec4 v, f32 scalar);
  * @return The dot product.
  */
 f32 vec4_dot(vec4 a, vec4 b);
+
+//
+//
+//
 
 /**
  * @brief Computes the length of a 4D vector.
@@ -301,6 +401,10 @@ f32 vec4_dot(vec4 a, vec4 b);
  */
 f32 vec4_length(vec4 v);
 
+//
+//
+//
+
 /**
  * @brief Normalizes a 4D vector to unit length.
  *
@@ -312,6 +416,10 @@ f32 vec4_length(vec4 v);
  */
 vec4 vec4_normalize(vec4 v);
 
+//
+//
+//
+
 /**
  * @brief Returns the identity quaternion.
  *
@@ -320,6 +428,10 @@ vec4 vec4_normalize(vec4 v);
  * @return The identity quaternion.
  */
 quat quat_identity(void);
+
+//
+//
+//
 
 /**
  * @brief Builds a quaternion from an axis and an angle.
@@ -333,6 +445,10 @@ quat quat_identity(void);
  */
 quat quat_axis_angle(f32 radians, vec3 axis);
 
+//
+//
+//
+
 /**
  * @brief Multiplies two quaternions.
  *
@@ -345,6 +461,10 @@ quat quat_axis_angle(f32 radians, vec3 axis);
  */
 quat quat_mul(quat a, quat b);
 
+//
+//
+//
+
 /**
  * @brief Normalizes a quaternion to unit length.
  *
@@ -354,6 +474,10 @@ quat quat_mul(quat a, quat b);
  * @return The unit quaternion, or the identity when `q` has zero length.
  */
 quat quat_normalize(quat q);
+
+//
+//
+//
 
 /**
  * @brief Rotates a 3D vector by a unit quaternion.
@@ -368,6 +492,10 @@ quat quat_normalize(quat q);
  */
 vec3 quat_rotate_vec3(quat q, vec3 v);
 
+//
+//
+//
+
 /**
  * @brief Converts a unit quaternion to a rotation matrix.
  *
@@ -380,12 +508,20 @@ vec3 quat_rotate_vec3(quat q, vec3 v);
  */
 mat4 quat_to_mat4(quat q);
 
+//
+//
+//
+
 /**
  * @brief Returns the identity 4x4 matrix.
  *
  * @return The identity matrix.
  */
 mat4 mat4_identity(void);
+
+//
+//
+//
 
 /**
  * @brief Multiplies two 4x4 matrices.
@@ -399,6 +535,10 @@ mat4 mat4_identity(void);
  */
 mat4 mat4_mul(mat4 a, mat4 b);
 
+//
+//
+//
+
 /**
  * @brief Builds a translation matrix.
  *
@@ -407,6 +547,10 @@ mat4 mat4_mul(mat4 a, mat4 b);
  */
 mat4 mat4_translate(vec3 offset);
 
+//
+//
+//
+
 /**
  * @brief Builds a scale matrix.
  *
@@ -414,6 +558,10 @@ mat4 mat4_translate(vec3 offset);
  * @return The scale matrix.
  */
 mat4 mat4_scale(vec3 scale);
+
+//
+//
+//
 
 /**
  * @brief Builds a rotation matrix around an axis.
@@ -427,6 +575,10 @@ mat4 mat4_scale(vec3 scale);
  */
 mat4 mat4_rotate(f32 radians, vec3 axis);
 
+//
+//
+//
+
 /**
  * @brief Builds a transposed copy of a matrix.
  *
@@ -434,6 +586,10 @@ mat4 mat4_rotate(f32 radians, vec3 axis);
  * @return The transpose.
  */
 mat4 mat4_transpose(mat4 m);
+
+//
+//
+//
 
 /**
  * @brief Inverts a 4x4 matrix.
@@ -450,6 +606,10 @@ mat4 mat4_transpose(mat4 m);
  */
 mat4 mat4_inverse(mat4 in);
 
+//
+//
+//
+
 /**
  * @brief Builds a right-handed perspective projection.
  *
@@ -464,6 +624,10 @@ mat4 mat4_inverse(mat4 in);
  * @return The projection matrix.
  */
 mat4 mat4_perspective(f32 fov_y, f32 aspect, f32 near, f32 far);
+
+//
+//
+//
 
 /**
  * @brief Builds an orthographic projection.
@@ -480,6 +644,10 @@ mat4 mat4_perspective(f32 fov_y, f32 aspect, f32 near, f32 far);
  */
 mat4 mat4_ortho(f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far);
 
+//
+//
+//
+
 /**
  * @brief Builds a right-handed view matrix.
  *
@@ -493,6 +661,10 @@ mat4 mat4_ortho(f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far);
  */
 mat4 mat4_look_at(vec3 eye, vec3 target, vec3 up);
 
+//
+//
+//
+
 /**
  * @brief Multiplies a matrix by a 4D vector.
  *
@@ -504,6 +676,10 @@ mat4 mat4_look_at(vec3 eye, vec3 target, vec3 up);
  * @see \ref mat4_mul_point()
  */
 vec4 mat4_mul_vec4(mat4 m, vec4 v);
+
+//
+//
+//
 
 /**
  * @brief Transforms a 3D point by a matrix.

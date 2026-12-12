@@ -13,6 +13,10 @@
 /** Helper macro that works with \ref print_string. */
 #define print_string_arg(string) (int)(string)->len, (cstr *)(string)->base
 
+//
+//
+//
+
 /**
  * @brief A \ref string.
  */
@@ -20,6 +24,10 @@ typedef struct _string {
   u8 *base; /**< The base of the \ref string. */
   u64 len;  /**< The length of the \ref string. */
 } string;
+
+//
+//
+//
 
 /**
  * @brief A non-owning view of a \ref string.
@@ -32,6 +40,10 @@ typedef string string_slice;
 #ifdef USE_NULLABLE_TYPES
 typedef string string_nullable_t;
 #endif
+
+//
+//
+//
 
 /**
  * @brief Creates a new \ref string.
@@ -501,6 +513,10 @@ i64 string_find_sstr(string *haystack, string *needle);
 u64 string_replace(arena_t *arena, string *str, const string *from,
                    const string *to);
 
+//
+//
+//
+
 /**
  * @brief Joins a dynamic array of \ref string with a separator.
  *
@@ -524,6 +540,10 @@ u64 string_replace(arena_t *arena, string *str, const string *from,
  */
 string *string_join(arena_t *arena, string **parts, const string *sep);
 
+//
+//
+//
+
 /**
  * @brief Converts the ASCII letters of a \ref string to lower case.
  *
@@ -538,6 +558,10 @@ string *string_join(arena_t *arena, string **parts, const string *sep);
  */
 void string_to_lower(string *str);
 
+//
+//
+//
+
 /**
  * @brief Converts the ASCII letters of a \ref string to upper case.
  *
@@ -551,6 +575,10 @@ void string_to_lower(string *str);
  * @see \ref string_to_lower()
  */
 void string_to_upper(string *str);
+
+//
+//
+//
 
 #define HTILS_STR(base) string_from_cstr(arena, base)
 

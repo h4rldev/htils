@@ -144,6 +144,86 @@ string *path_join(arena_t *arena, const string *first, const string *second);
 //
 
 /**
+ * @brief Normalizes @c path lexically.
+ *
+ * @details Removes repeated separators and `.` components, folds `..` into the
+ * previous component, keeps a leading separator, and drops a trailing one
+ * unless the result is the root. A relative path that folds to nothing becomes
+ * `"."`. Every separator is written as `/`.
+ *
+ * The filesystem is never touched, so `..` is folded as text and symlinks are
+ * not resolved; use \ref path_canonical() when the real target matters.
+ *
+ * @note `"a/../.."` becomes `".."`, and `"/.."` becomes `"/"`.
+ *
+ * @pre @c arena and @c path must be valid and cannot be `null`; @c path must
+ * also be non-empty.
+ *
+ * @param arena The arena to allocate from.
+ * @param path The path to normalize.
+ *
+ * @return A new normalized path.
+ *
+ * @see \ref path_canonical(), \ref path_join().
+ */
+string *path_normalize(arena_t *arena, const string *path);
+
+//
+//
+//
+
+/**
+ * @brief One entry returned by \ref list_dir().
+ *
+ * @details The name has no path prefix, and a separate flag carries the type,
+ * so a caller does not have to check the filesystem again to tell files and
+ * directories apart.
+ */
+typedef struct dir_entry {
+  string *name; /**< The entry name, with no path prefix. */
+  b32 is_dir;   /**< True when the entry is a directory. */
+} dir_entry_t;
+
+//
+//
+//
+
+/**
+ * @brief Lists the entries of the directory at @c path.
+ *
+ * @details Reads the directory with <a
+ * href="https://www.man7.org/linux/man-pages/man3/readdir.3.html"
+ * target="_blank">readdir()</a> on Linux, or <a
+ * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfilea"
+ * target="_blank">FindFirstFileA()</a> on Windows, and appends one \ref
+ * dir_entry_t per entry, skipping `.` and `..`. When `readdir()` reports
+ * `DT_UNKNOWN`, the type is read with <a
+ * href="https://www.man7.org/linux/man-pages/man2/stat.2.html"
+ * target="_blank">fstatat()</a> instead. The order is the one the platform
+ * returns; sort the result with \ref da_sort() when order matters.
+ *
+ * @note The array and every name are arena-owned; nothing is freed
+ * individually.
+ *
+ * @pre @c arena and @c path must be valid and cannot be `null`; @c path must
+ * also be non-empty, and it must name a directory.
+ *
+ * @param arena The arena to allocate from.
+ * @param path The directory to list.
+ *
+ * @return The entries as a darray, or `null` when the directory cannot be
+ * opened. An empty directory returns an empty darray, so test with \ref
+ * da_len() rather than against `null`.
+ *
+ * @see \ref path_join(), \ref path_normalize(), \ref da_len().
+ */
+dir_entry_t *list_dir(arena_t *arena, const string *path);
+
+//
+//
+//
+
+/**
  * @brief Makes a directory.
  *
  * @details Creates the directory at @c path with:

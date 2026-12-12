@@ -20,6 +20,10 @@
  */
 extern cstr *program_invocation_short_name;
 
+//
+//
+//
+
 /**
  * @brief Terminates the program with an error message.
  *
@@ -42,6 +46,10 @@ extern cstr *program_invocation_short_name;
 _Noreturn void __htils_assert_fail(const cstr *expr_str, const cstr *executable,
                                    const cstr *file, u32 line,
                                    const cstr *func);
+
+//
+//
+//
 
 /**
  * @brief Asserts that @c expr is true, terminating the program otherwise.

@@ -6,6 +6,7 @@
 
 #include <htils/arena.h>
 #include <htils/assert.h>
+#include <htils/darray.h>
 #include <htils/path.h>
 #include <htils/string.h>
 
@@ -13,6 +14,8 @@
 #include <shellapi.h>
 #include <windows.h>
 #elif defined(__linux__)
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #else
@@ -29,6 +32,22 @@
  * @return True for '/' or '\\', false otherwise.
  */
 static inline b32 is_sep(u8 c) { return c == '/' || c == '\\'; }
+
+//
+//
+//
+
+/**
+ * @brief Checks whether a directory entry name is `.` or `..`.
+ *
+ * @param name The entry name to test, a NUL-terminated C string.
+ *
+ * @return True for `.` or `..`, false otherwise.
+ */
+static b32 is_dot_entry(const cstr *name) {
+  return (name[0] == '.' && name[1] == '\0') ||
+         (name[0] == '.' && name[1] == '.' && name[2] == '\0');
+}
 
 #if defined(_WIN32)
 /** Type-alias of wchar_t to wcstr for type similarity reasons */
@@ -233,6 +252,136 @@ string *path_join(arena_t *arena, const string *first, const string *second) {
     memcpy(dst, second->base, second->len);
 
   return out;
+}
+
+string *path_normalize(arena_t *arena, const string *path) {
+  htils_assert(path != null && "Path cannot be null.");
+  htils_assert(arena != null && "Arena cannot be null.");
+
+  htils_assert(path->len > 0 && "Path cannot be empty.");
+  htils_assert(path->base && "Path base cannot be null.");
+
+  string *out = string_new(arena, path->len);
+  u64 out_len = 0;
+  b32 absolute = is_sep(path->base[0]);
+
+  if (absolute)
+    out->base[out_len++] = '/';
+
+  u64 i = 0;
+  while (i < path->len) {
+    while (i < path->len && is_sep(path->base[i]))
+      i++;
+
+    u64 start = i;
+    while (i < path->len && !is_sep(path->base[i]))
+      i++;
+
+    u64 comp_len = i - start;
+    if (comp_len == 0)
+      continue;
+
+    if (comp_len == 1 && path->base[start] == '.')
+      continue;
+
+    if (comp_len == 2 && path->base[start] == '.' &&
+        path->base[start + 1] == '.') {
+      b32 last_is_dotdot = out_len >= 2 && out->base[out_len - 1] == '.' &&
+                           out->base[out_len - 2] == '.' &&
+                           (out_len == 2 || is_sep(out->base[out_len - 3]));
+
+      if (out_len > (absolute ? 1 : 0) && !last_is_dotdot) {
+        while (out_len > 0 && !is_sep(out->base[out_len - 1]))
+          out_len--;
+        if (out_len > 0)
+          out_len--;
+        if (absolute && out_len == 0)
+          out_len = 1;
+      } else if (!absolute) {
+        if (out_len > 0)
+          out->base[out_len++] = '/';
+        out->base[out_len++] = '.';
+        out->base[out_len++] = '.';
+      }
+      continue;
+    }
+
+    if (out_len > 0 && !is_sep(out->base[out_len - 1]))
+      out->base[out_len++] = '/';
+    memcpy(out->base + out_len, path->base + start, comp_len);
+    out_len += comp_len;
+  }
+
+  if (out_len == 0) {
+    out->base[0] = '.';
+    out_len = 1;
+  }
+
+  out->len = out_len;
+  return out;
+}
+
+dir_entry_t *list_dir(arena_t *arena, const string *path) {
+  htils_assert(path != null && "Path cannot be null.");
+  htils_assert(arena != null && "Arena cannot be null.");
+
+  htils_assert(path->len > 0 && "Path cannot be empty.");
+  htils_assert(path->base && "Path base cannot be null.");
+
+  dir_entry_t *entries = null;
+
+#if defined(_WIN32)
+  string *wildcard = path_join(arena, path, HTILS_STR("*"));
+  WIN32_FIND_DATAA data;
+  HANDLE handle = FindFirstFileA(string_to_cstr(wildcard), &data);
+  if (handle == INVALID_HANDLE_VALUE)
+    return null;
+
+  da_new(arena, entries, 16);
+  do {
+    if (is_dot_entry(data.cFileName))
+      continue;
+
+    da_append(
+        arena, entries,
+        ((dir_entry_t){
+            .name = string_from_cstr(arena, data.cFileName),
+            .is_dir = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+        }));
+  } while (FindNextFileA(handle, &data));
+
+  FindClose(handle);
+#elif defined(__linux__)
+  DIR *handle = opendir(string_to_cstr(path));
+  if (!handle)
+    return null;
+
+  da_new(arena, entries, 16);
+  struct dirent *entry;
+  while ((entry = readdir(handle)) != null) {
+    if (is_dot_entry(entry->d_name))
+      continue;
+
+    b32 is_dir = entry->d_type == DT_DIR;
+    if (entry->d_type == DT_UNKNOWN) {
+      struct stat st;
+      if (fstatat(dirfd(handle), entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0)
+        is_dir = S_ISDIR(st.st_mode);
+    }
+
+    da_append(arena, entries,
+              ((dir_entry_t){
+                  .name = string_from_cstr(arena, entry->d_name),
+                  .is_dir = is_dir,
+              }));
+  }
+
+  closedir(handle);
+#else
+#error "Unsupported platform."
+#endif
+
+  return entries;
 }
 
 b32 make_dir(const string *path) {

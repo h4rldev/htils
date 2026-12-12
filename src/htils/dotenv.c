@@ -23,115 +23,6 @@
 /***********************************/
 
 /**
- * @brief A directory iterator over one directory's entries.
- *
- * @details Wraps the platform directory enumeration API, so the crawler does
- * not need platform-specific code at each call site.
- */
-typedef struct dotenv_dir_t {
-#if defined(__linux__)
-  DIR *handle;          /**< The open directory stream. */
-  struct dirent *entry; /**< The entry returned by the last read. */
-#elif defined(_WIN32)
-  HANDLE handle;         /**< The search handle. */
-  WIN32_FIND_DATAA data; /**< The data of the last match. */
-  b32 first;             /**< Whether the next match is the first one. */
-#endif
-} dotenv_dir_t;
-
-/**
- * @brief Opens a directory for iteration.
- *
- * @details Calls `opendir()` on Linux, or `FindFirstFileA()` on Windows.
- *
- * @pre
- * - @c dir and @c path must be valid and cannot be `null`.
- * - @c arena must be valid and cannot be `null`.
- *
- * @note @c arena is only used on Windows, to build the search wildcard.
- *
- * @param dir The iterator to initialize.
- * @param arena The \ref arena to allocate from.
- * @param path The directory to open.
- *
- * @return True if the directory was opened, false otherwise.
- */
-static b32 dotenv_dir_open(dotenv_dir_t *dir, arena_t *arena,
-                           const string *path) {
-#if defined(__linux__)
-  (void)arena;
-  dir->handle = opendir(string_to_cstr(path));
-  return dir->handle != null;
-#elif defined(_WIN32)
-  string *wildcard = path_join(arena, path, HTILS_STR("*"));
-  dir->handle = FindFirstFileA(string_to_cstr(wildcard), &dir->data);
-  if (dir->handle == INVALID_HANDLE_VALUE)
-    return false;
-
-  dir->first = true;
-  return true;
-#endif
-}
-
-//
-//
-//
-
-/**
- * @brief Advances the iterator to the next directory entry.
- *
- * @pre @c dir, @c name, and @c is_dir must be valid and cannot be `null`.
- *
- * @param dir The iterator to advance.
- * @param name Overwritten with the entry's name, valid until the next call.
- * @param is_dir Overwritten with whether the entry is a directory.
- *
- * @return True if an entry was read, false once the directory is exhausted.
- */
-static b32 dotenv_dir_next(dotenv_dir_t *dir, const cstr **name, b32 *is_dir) {
-#if defined(__linux__)
-  dir->entry = readdir(dir->handle);
-  if (!dir->entry)
-    return false;
-
-  *name = dir->entry->d_name;
-  *is_dir = dir->entry->d_type == DT_DIR;
-  return true;
-#elif defined(_WIN32)
-  if (!dir->first && !FindNextFileA(dir->handle, &dir->data))
-    return false;
-
-  dir->first = false;
-  *name = dir->data.cFileName;
-  *is_dir = (dir->data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-  return true;
-#endif
-}
-
-//
-//
-//
-
-/**
- * @brief Closes a directory iterator.
- *
- * @pre @c dir must be valid and cannot be `null`.
- *
- * @param dir The iterator to close.
- */
-static void dotenv_dir_close(dotenv_dir_t *dir) {
-#if defined(__linux__)
-  closedir(dir->handle);
-#elif defined(_WIN32)
-  FindClose(dir->handle);
-#endif
-}
-
-//
-//
-//
-
-/**
  * @brief Sets an environment variable, overwriting any existing value.
  *
  * @details Calls `setenv()` on Linux, or `_putenv_s()` on Windows.
@@ -191,34 +82,19 @@ static b32 is_env_file(const cstr *path_name) {
  * was found.
  */
 static string *find_first_env_file(arena_t *arena, const string *path) {
-  dotenv_dir_t dir;
-  if (!dotenv_dir_open(&dir, arena, path))
-    return null;
+  dir_entry_t *entries = list_dir(arena, path);
+  for (u64 i = 0; i < da_len(entries); i++) {
+    if (!entries[i].is_dir && is_env_file(string_to_cstr(entries[i].name)))
+      return path_join(arena, path, entries[i].name);
 
-  const cstr *name;
-  b32 is_dir;
-  while (dotenv_dir_next(&dir, &name, &is_dir)) {
-    if ((name[0] == '.' && name[1] == '\0') ||
-        (name[0] == '.' && name[1] == '.' && name[2] == '\0'))
-      continue;
-
-    if (!is_dir && is_env_file(name)) {
-      string *full_path = path_join(arena, path, HTILS_STR(name));
-      dotenv_dir_close(&dir);
-      return full_path;
-    }
-
-    if (is_dir) {
-      string *subdir_path = path_join(arena, path, HTILS_STR(name));
+    if (entries[i].is_dir) {
+      string *subdir_path = path_join(arena, path, entries[i].name);
       string *found = find_first_env_file(arena, subdir_path);
-      if (found) {
-        dotenv_dir_close(&dir);
+      if (found)
         return found;
-      }
     }
   }
 
-  dotenv_dir_close(&dir);
   return null;
 }
 

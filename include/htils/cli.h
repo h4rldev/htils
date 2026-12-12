@@ -22,6 +22,10 @@ typedef struct cli_option {
   b32 has_arg;        /**< Whether the option has another argument. */
 } htils_cli_option_t;
 
+//
+//
+//
+
 /**
  * @brief The cli state used during parsing.
  */
@@ -29,8 +33,9 @@ typedef struct cli {
   i64 argc;    /**< The number of arguments. */
   cstr **argv; /**< The arguments. */
 
-  string *cli_name;             /**< The name of the cli. */
-  string *cli_desc;             /**< The description of the cli. */
+  string *cli_name; /**< The name of the cli. */
+  string *cli_desc; /**< The description of the cli. */
+  string *footer;   /**< Printed after the options, `null` for none. */
   htils_cli_option_t **options; /**< The options of the cli. */
 
   arena_t *arena; /**< The arena the cli allocates from. */
@@ -42,6 +47,10 @@ typedef struct cli {
   cstr *optarg;  /**< The argument of the current option being parsed. */
   i16 optopt;    /**< The option of the current option being parsed. */
 } htils_cli_t;
+
+//
+//
+//
 
 /**
  * @brief Creates a new cli.
@@ -96,11 +105,21 @@ void cli_add(htils_cli_t *cli, const string *name, const string *desc,
  * matched argument's code, '?' for an unknown argument, ':' when a required
  * argument was missing, or ';' when an argument unexpectedly needs one.
  *
+ * A long argument and a whole short argument are matched first, so the
+ * multi-letter short that \ref cli_add() generates (for example `-ot`) is
+ * accepted, and only then is a short argument read letter by letter, so `-abc`
+ * still bundles three single-letter options. A multi-letter short cannot be
+ * bundled with anything else.
+ *
+ * `-h` and `--help` print the usage through \ref htils_cli_t::usage and end
+ * parsing with `-1`, unless the cli already has an option that claims `h`.
+ *
  * @pre @c cli must be valid and cannot be `null`.
  *
  * @param cli The cli to parse.
  *
- * @return The matched argument, '?', ':', or ';'.
+ * @return The matched argument, '?', ':', ';', or `-1` at the end of the
+ * arguments and after `--help`.
  */
 i16 parse_cli(htils_cli_t *cli);
 

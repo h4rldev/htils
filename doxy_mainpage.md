@@ -22,6 +22,14 @@ string_concatf, compare with \ref stringcmp and \ref stringcmpb, search with
 \ref string_findc and \ref string_find_sstr, split with \ref string_split, and
 trim with \ref string_trim / \ref string_trim_left / \ref string_trim_right.
 
+## String builder (\ref htils/string_builder.h "htils/string_builder.h")
+
+\ref string_builder_t is a string built out of parts. Append a \ref string with
+\ref sb_append, a C string with \ref sb_append_cstr, or formatted output with
+\ref sb_appendf; the buffer doubles as it fills, so a sequence of appends is
+linear in the final size. The result is a plain \ref string at any point, read
+it as `builder->str`.
+
 ## Assert (\ref htils/assert.h "htils/assert.h")
 
 \ref htils_assert reports the failed expression and exits, instead of aborting.

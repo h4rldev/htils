@@ -17,10 +17,18 @@ typedef struct da_header {
   u64 len; /**< The length of the dynamic array. */
 } da_header_t;
 
+//
+//
+//
+
 /** The size of the header of a dynamic array. */
 #define DA_HEADER_SIZE                                                         \
   ((sizeof(da_header_t) + _Alignof(max_align_t) - 1) &                         \
    ~(_Alignof(max_align_t) - 1))
+
+//
+//
+//
 
 /**
  * @brief Gets a dynamic array's header.
@@ -45,8 +53,16 @@ static inline da_header_t *da__hdr(void *da) {
 /** Gets the length of a dynamic array. */
 #define da_len(darray) ((darray) ? da__hdr(darray)->len : 0)
 
+//
+//
+//
+
 /** Gets the capacity of a dynamic array. */
 #define da_cap(darray) ((darray) ? da__hdr(darray)->cap : 0)
+
+//
+//
+//
 
 /**
  * @brief Initializes a dynamic array.
@@ -261,10 +277,6 @@ static inline da_header_t *da__hdr(void *da) {
 //
 //
 
-//
-//
-//
-
 /**
  * @brief Compares a dynamic array element with a search key.
  *
@@ -276,6 +288,10 @@ static inline da_header_t *da__hdr(void *da) {
  * @return `true` when the element matches the key, `false` otherwise.
  */
 typedef b32 (*da_eq_t)(const void *element, const void *key);
+
+//
+//
+//
 
 /**
  * @brief Finds the first matching element in a raw array.
@@ -303,6 +319,10 @@ static inline i64 da__find(const void *darray, u64 len, u64 elem_size,
   return -1;
 }
 
+//
+//
+//
+
 /**
  * @brief Finds the first element that matches a key.
  *
@@ -320,6 +340,10 @@ static inline i64 da__find(const void *darray, u64 len, u64 elem_size,
  */
 #define da_find(darray, key, eq)                                               \
   da__find((darray), da_len(darray), sizeof(*(darray)), (key), (eq))
+
+//
+//
+//
 
 /**
  * @brief Clears a dynamic array.

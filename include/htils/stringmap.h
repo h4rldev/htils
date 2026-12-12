@@ -18,6 +18,10 @@ typedef enum stringmap_entry_state {
   DEAD,     /**< The entry is dead. */
 } stringmap_entry_state_t;
 
+//
+//
+//
+
 /**
  * @brief The result of a stringmap operation.
  */
@@ -29,6 +33,10 @@ typedef enum stringmap_result {
   KILLED,    /**< The entry was killed. */
 } stringmap_result_t;
 
+//
+//
+//
+
 /**
  * @brief A stringmap entry.
  */
@@ -38,6 +46,10 @@ typedef struct stringmap_entry {
   u64 vsize;                        /**< The size of the value. */
   enum stringmap_entry_state state; /**< The state of the entry. */
 } stringmap_entry_t;
+
+//
+//
+//
 
 /**
  * @brief A stringmap.
@@ -51,10 +63,35 @@ typedef struct stringmap {
   u64 dead_entries; /**< The number of dead entries. */
 } stringmap_t;
 
+//
+//
+//
+
 /** Optionally use a nullable type for stringmaps. */
 #ifdef USE_NULLABLE_TYPES
 typedef stringmap_t stringmap_nullable_t;
 #endif
+
+//
+//
+//
+
+/**
+ * @brief The visitor callback for \ref sm_foreach().
+ *
+ * @details Called once per occupied entry. Its `state` is always
+ * `OCCUPIED`.
+ *
+ * @param entry The entry being visited.
+ * @param userdata The opaque pointer given to \ref sm_foreach().
+ *
+ * @return `true` to keep walking, or `false` to stop.
+ */
+typedef b32 (*sm_visit_t)(const stringmap_entry_t *entry, void *userdata);
+
+//
+//
+//
 
 /**
  * @brief Initializes a new \ref stringmap.
@@ -98,6 +135,10 @@ stringmap_t *sm_new(arena_t *arena, const u64 capacity);
  */
 stringmap_result_t __sm_insert(stringmap_t *map, const string *key,
                                const void *value, u64 vsize);
+
+//
+//
+//
 
 #define SM_VAL(val) (val), sizeof(*val)
 #define sm_insert(map, key, value) __sm_insert(map, key, SM_VAL(value))
@@ -148,19 +189,6 @@ void *sm_get(stringmap_t *map, const string *key);
 //
 //
 //
-
-/**
- * @brief The visitor callback for \ref sm_foreach().
- *
- * @details Called once per occupied entry. Its `state` is always
- * `OCCUPIED`.
- *
- * @param entry The entry being visited.
- * @param userdata The opaque pointer given to \ref sm_foreach().
- *
- * @return `true` to keep walking, or `false` to stop.
- */
-typedef b32 (*sm_visit_t)(const stringmap_entry_t *entry, void *userdata);
 
 /**
  * @brief Calls @c visit for every occupied entry.

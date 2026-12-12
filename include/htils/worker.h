@@ -24,6 +24,10 @@ typedef enum {
   HTILS_WORKER_DONE,     /**< Finished; end the task. */
 } htils_worker_step_t;
 
+//
+//
+//
+
 /**
  * @brief A single-shot worker body.
  *
@@ -41,6 +45,10 @@ typedef enum {
  * @param scratch The worker's scratch \ref arena, cleared at task end.
  */
 typedef void (*htils_worker_fn_t)(void *userdata, arena_t *scratch);
+
+//
+//
+//
 
 /**
  * @brief A sliced task body.
@@ -64,12 +72,20 @@ typedef void (*htils_worker_fn_t)(void *userdata, arena_t *scratch);
 typedef htils_worker_step_t (*htils_worker_task_t)(void *userdata,
                                                    arena_t *scratch);
 
+//
+//
+//
+
 /**
  * @brief Worker options.
  */
 typedef struct htils_worker_config {
   b32 detach; /**< Fire-and-forget; skips join, poll running until false. */
 } htils_worker_config_t;
+
+//
+//
+//
 
 /**
  * @brief A reusable worker slot.

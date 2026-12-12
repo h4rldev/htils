@@ -17,9 +17,8 @@
 /**
  * @brief Prints the usage of the cli, generated from its options.
  *
- * @details Prints the name, the description, and one line per option.
- *
- * @note TODO: add footer customization.
+ * @details Prints the name, the description, and one line per option, then the
+ * footer when the cli has one.
  *
  * @pre @c cli and @c argv must be valid and cannot be `null`.
  *
@@ -40,6 +39,9 @@ static void cli_usage(htils_cli_t *cli, cstr **argv) {
     fprintf(stderr, " %" print_string "\n",
             print_string_arg(cli->options[i]->desc));
   }
+
+  if (cli->footer)
+    fprintf(stderr, "%" print_string "\n", print_string_arg(cli->footer));
 }
 
 //
@@ -152,6 +154,37 @@ static htils_cli_option_t *cli_find_short(htils_cli_t *cli, u8 c) {
 //
 
 /**
+ * @brief Finds an option by a whole short cli argument.
+ *
+ * @details Compares the argument against every option's full short form, so
+ * `-ot` matches an option whose short form is `-ot` instead of being read as
+ * `-o` with an unexpected argument.
+ *
+ * @pre @c cli and @c arg must be valid and cannot be `null`.
+ *
+ * @param cli The cli to search.
+ * @param arg The short cli argument, including its leading '-'.
+ *
+ * @return The matching \ref htils_cli_option_t, or `null` when there is none.
+ */
+static htils_cli_option_t *cli_find_short_name(htils_cli_t *cli,
+                                               const cstr *arg) {
+  u64 len = strlen(arg);
+
+  for (u64 i = 0; i < da_len(cli->options); i++) {
+    string *sn = cli->options[i]->cli_short;
+    if (sn->len == len && memcmp(sn->base, arg, len) == 0)
+      return cli->options[i];
+  }
+
+  return null;
+}
+
+//
+//
+//
+
+/**
  * @brief Finds an option by its long cli argument.
  *
  * @pre @c cli and @c name must be valid and cannot be `null`.
@@ -197,6 +230,7 @@ htils_cli_t *cli_new(arena_t *arena, i64 argc, cstr **argv, const string *name,
   cli->argv = argv;
   cli->cli_name = (string *)name;
   cli->cli_desc = (string *)desc;
+  cli->footer = null;
   da_new(arena, cli->options, 1);
   cli->arena = arena;
   cli->usage = cli_usage;
@@ -250,6 +284,13 @@ i16 parse_cli(htils_cli_t *cli) {
       return -1;
 
     char *arg = cli->argv[cli->optidx];
+    if ((strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) &&
+        !cli_find_short(cli, 'h')) {
+      cli->optidx++;
+      cli->usage(cli, cli->argv);
+      return -1;
+    }
+
     if (arg[0] == '-' && arg[1] == '-' && arg[2] == '\0') {
       cli->optidx++;
       return -1;
@@ -298,6 +339,22 @@ i16 parse_cli(htils_cli_t *cli) {
     }
 
     if (arg[0] == '-' && arg[1] != '\0') {
+      htils_cli_option_t *short_option = cli_find_short_name(cli, arg);
+      if (short_option && short_option->cli_short->len > 2) {
+        cli->optidx++;
+
+        if (short_option->has_arg) {
+          if (cli->optidx >= cli->argc) {
+            cli->optopt = short_option->cli_short_short;
+            return ':';
+          }
+
+          cli->optarg = cli->argv[cli->optidx++];
+        }
+
+        return short_option->cli_short_short;
+      }
+
       cli->next_char = 1;
       continue;
     }

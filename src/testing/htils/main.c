@@ -13,6 +13,7 @@
 #include <htils/path.h>
 #include <htils/sort.h>
 #include <htils/string.h>
+#include <htils/string_builder.h>
 #include <htils/stringmap.h>
 #include <htils/test.h>
 
@@ -215,6 +216,37 @@ HTILS_TEST(string_concatf) {
   HTILS_TEST_ASSERT(written == 12, "Strings were not concatenated properly.");
   HTILS_TEST_ASSERT(memcmp(str1->base, "meowmeow2123", 12) == 0,
                     "String wasnt concatenated to properly.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(string_builder) {
+  string_builder_t *builder = sb_new(arena, 4);
+  HTILS_TEST_ASSERT_EQ(builder->cap, (u64)4);
+  HTILS_TEST_ASSERT_EQ(builder->str->len, (u64)0);
+
+  sb_append(builder, string_from_cstr(arena, "hello"));
+  sb_append_cstr(builder, " ");
+  sb_append(builder, string_from_cstr(arena, "world"));
+
+  HTILS_TEST_ASSERT(builder->cap >= 11, "Builder did not grow past its cap.");
+  HTILS_TEST_ASSERT_EQ(builder->str->len, (u64)11);
+  HTILS_TEST_ASSERT(memcmp(builder->str->base, "hello world", 11) == 0,
+                    "Builder appended the wrong bytes.");
+
+  sb_appendf(builder, " %d", 42);
+  HTILS_TEST_ASSERT_EQ(builder->str->len, (u64)14);
+  HTILS_TEST_ASSERT(strcmp(string_to_cstr(builder->str), "hello world 42") == 0,
+                    "Builder formatted the wrong bytes.");
+
+  sb_append(builder, builder->str);
+  HTILS_TEST_ASSERT_EQ(builder->str->len, (u64)28);
+  HTILS_TEST_ASSERT(
+      memcmp(builder->str->base, "hello world 42hello world 42", 28) == 0,
+      "Builder did not duplicate its own contents.");
+
+  u64 len = sb_appendf(builder, "%s", "");
+  HTILS_TEST_ASSERT_EQ(len, (u64)28);
 
   return HTILS_TEST_PASS;
 }
@@ -1366,6 +1398,97 @@ HTILS_TEST(path_join) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(path_normalize) {
+  static const struct {
+    const cstr *in;
+    const cstr *want;
+  } cases[] = {
+      {"/a//b/../c/", "/a/c"},
+      {"a/./b", "a/b"},
+      {"a/b/..", "a"},
+      {"a/../..", ".."},
+      {"/..", "/"},
+      {"./", "."},
+      {"a/", "a"},
+      {"//a//b//", "/a/b"},
+      {"../a/..", ".."},
+  };
+
+  for (u64 i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    string *got = path_normalize(arena, string_from_cstr(arena, cases[i].in));
+    string *want = string_from_cstr(arena, cases[i].want);
+
+    HTILS_TEST_ASSERT_EQ_MSG(stringcmpl(got, want), 0, cases[i].in);
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(list_dir) {
+  string *dir_path = string_from_cstr(arena, "test_list_dir");
+  if (does_path_exist(dir_path))
+    return HTILS_TEST_SKIP;
+
+  HTILS_TEST_ASSERT(make_dir(dir_path), "Failed to make the test directory.");
+
+  string *file_path =
+      path_join(arena, dir_path, string_from_cstr(arena, "alpha.txt"));
+  write_to_file(file_path, string_from_cstr(arena, "hi"));
+
+  string *subdir_path =
+      path_join(arena, dir_path, string_from_cstr(arena, "beta"));
+  HTILS_TEST_ASSERT(make_dir(subdir_path), "Failed to make the subdirectory.");
+
+  dir_entry_t *entries = list_dir(arena, dir_path);
+  HTILS_TEST_ASSERT(entries != null, "Directory listing is null.");
+  HTILS_TEST_ASSERT_EQ(da_len(entries), (u64)2);
+
+  u64 dir_count = 0;
+  u64 file_count = 0;
+  b32 saw_file = false;
+  b32 saw_subdir = false;
+  for (u64 i = 0; i < da_len(entries); i++) {
+    if (entries[i].is_dir) {
+      dir_count++;
+      saw_subdir =
+          stringcmpl(entries[i].name, string_from_cstr(arena, "beta")) == 0;
+    } else {
+      file_count++;
+      saw_file = stringcmpl(entries[i].name,
+                            string_from_cstr(arena, "alpha.txt")) == 0;
+    }
+  }
+
+  HTILS_TEST_ASSERT_EQ(file_count, (u64)1);
+  HTILS_TEST_ASSERT_EQ(dir_count, (u64)1);
+  HTILS_TEST_ASSERT(saw_file, "The file was not listed as a file.");
+  HTILS_TEST_ASSERT(saw_subdir,
+                    "The subdirectory was not listed as a directory.");
+
+  string *empty_path = string_from_cstr(arena, "test_list_dir_empty");
+  if (!does_path_exist(empty_path)) {
+    HTILS_TEST_ASSERT(make_dir(empty_path),
+                      "Failed to make the empty directory.");
+
+    dir_entry_t *empty = list_dir(arena, empty_path);
+    HTILS_TEST_ASSERT(empty != null, "Empty directory listing is null.");
+    HTILS_TEST_ASSERT_EQ(da_len(empty), (u64)0);
+
+    HTILS_TEST_ASSERT(path_remove(empty_path),
+                      "Failed to remove the empty directory.");
+  }
+
+  string *missing_path = string_from_cstr(arena, "test_list_dir_missing");
+  HTILS_TEST_ASSERT(list_dir(arena, missing_path) == null,
+                    "A missing directory did not return null.");
+
+  path_remove(file_path);
+  path_remove(subdir_path);
+  path_remove(dir_path);
+
+  return HTILS_TEST_PASS;
+}
+
 HTILS_TEST(make_dir) {
   string *path = string_from_cstr(arena, "tests_out");
 
@@ -1690,6 +1813,7 @@ HTILS_TEST(cli_new) {
       "Cli desc doesn't match.");
   HTILS_TEST_ASSERT(da_len(cli->options) == 0, "Cli options is not 0.");
   HTILS_TEST_ASSERT(cli->arena == arena, "Cli arena is not the same.");
+  HTILS_TEST_ASSERT(cli->footer == null, "Cli footer is not null.");
 
   return HTILS_TEST_PASS;
 }
@@ -1835,6 +1959,87 @@ HTILS_TEST(parse_cli) {
       HTILS_TEST_ASSERT(false, "Unexpected option.");
     }
   }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(parse_cli_short_whole) {
+  cstr *argv[3] = {"test", "-ot", "value"};
+  htils_cli_t *cli =
+      cli_new(arena, 3, argv, HTILS_STR("Test cli"), HTILS_STR("Test desc"));
+
+  cli_add(cli, HTILS_STR("test"), HTILS_STR("Test option"), false);
+  cli_add(cli, HTILS_STR("other_test"), HTILS_STR("Test option 2"), true);
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(cli), (i16)'o');
+  HTILS_TEST_ASSERT(strcmp(cli->optarg, "value") == 0,
+                    "The option argument doesn't match.");
+  HTILS_TEST_ASSERT_EQ(parse_cli(cli), (i16)-1);
+
+  cstr *missing_argv[2] = {"test", "-ot"};
+  htils_cli_t *missing_cli = cli_new(
+      arena, 2, missing_argv, HTILS_STR("Test cli"), HTILS_STR("Test desc"));
+
+  cli_add(missing_cli, HTILS_STR("other_test"), HTILS_STR("Test option"), true);
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(missing_cli), (i16)':');
+  HTILS_TEST_ASSERT_EQ(missing_cli->optopt, (i16)'o');
+
+  cstr *single_argv[2] = {"test", "-g"};
+  htils_cli_t *single_cli = cli_new(
+      arena, 2, single_argv, HTILS_STR("Test cli"), HTILS_STR("Test desc"));
+
+  cli_add(single_cli, HTILS_STR("grow"), HTILS_STR("Test option"), false);
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(single_cli), (i16)'g');
+
+  return HTILS_TEST_PASS;
+}
+
+static u64 test_usage_calls = 0;
+
+/**
+ * @brief Counts usage prints in the cli tests instead of printing them.
+ */
+static void test_usage(htils_cli_t *cli, cstr **argv) {
+  (void)cli;
+  (void)argv;
+  test_usage_calls++;
+}
+
+HTILS_TEST(cli_help) {
+  cstr *argv[2] = {"test", "-h"};
+  htils_cli_t *cli =
+      cli_new(arena, 2, argv, HTILS_STR("Test cli"), HTILS_STR("Test desc"));
+
+  cli->usage = test_usage;
+  cli->footer = HTILS_STR("Test footer");
+  test_usage_calls = 0;
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(cli), (i16)-1);
+  HTILS_TEST_ASSERT_EQ(test_usage_calls, (u64)1);
+
+  cstr *long_argv[2] = {"test", "--help"};
+  htils_cli_t *long_cli = cli_new(arena, 2, long_argv, HTILS_STR("Test cli"),
+                                  HTILS_STR("Test desc"));
+
+  long_cli->usage = test_usage;
+  test_usage_calls = 0;
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(long_cli), (i16)-1);
+  HTILS_TEST_ASSERT_EQ(test_usage_calls, (u64)1);
+
+  cstr *host_argv[2] = {"test", "-h"};
+  htils_cli_t *host_cli = cli_new(arena, 2, host_argv, HTILS_STR("Test cli"),
+                                  HTILS_STR("Test desc"));
+
+  host_cli->usage = test_usage;
+  test_usage_calls = 0;
+
+  cli_add(host_cli, HTILS_STR("host"), HTILS_STR("Host option"), false);
+
+  HTILS_TEST_ASSERT_EQ(parse_cli(host_cli), (i16)'h');
+  HTILS_TEST_ASSERT_EQ(test_usage_calls, (u64)0);
 
   return HTILS_TEST_PASS;
 }
@@ -2174,6 +2379,7 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(string_concat);
   HTILS_TEST_RUN(string_concatb);
   HTILS_TEST_RUN(string_concatf);
+  HTILS_TEST_RUN(string_builder);
   HTILS_TEST_RUN(stringcmp);
   HTILS_TEST_RUN(stringcmpb);
   HTILS_TEST_RUN(string_trim);
@@ -2249,6 +2455,8 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(path_extension);
   HTILS_TEST_RUN(path_stem);
   HTILS_TEST_RUN(path_join);
+  HTILS_TEST_RUN(path_normalize);
+  HTILS_TEST_RUN(list_dir);
   HTILS_TEST_RUN(make_dir);
   HTILS_TEST_RUN(remove_dir);
   HTILS_TEST_RUN(file_exists);
@@ -2272,6 +2480,8 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(cli_new);
   HTILS_TEST_RUN(cli_add);
   HTILS_TEST_RUN(parse_cli);
+  HTILS_TEST_RUN(parse_cli_short_whole);
+  HTILS_TEST_RUN(cli_help);
 
   HTILS_TEST_RUN(sort_patterns);
   HTILS_TEST_RUN(sort_stable_patterns);

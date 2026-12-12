@@ -20,8 +20,11 @@
 #define COLOR_RED "\x1b[31m"
 
 /** @internal */
-/** @internal */
 #define COLOR_RESET "\x1b[0m"
+
+//
+//
+//
 
 /**
  * @brief Reports a failed assertion and returns its message.
@@ -41,12 +44,20 @@ static inline const cstr *htils_test_fail(const cstr *file, i32 line,
   return msg;
 }
 
+//
+//
+//
+
 /** @brief Fails the test with @c msg when @c cond is false. */
 #define HTILS_TEST_ASSERT(cond, msg)                                           \
   do {                                                                         \
     if (!(cond))                                                               \
       return htils_test_fail(__FILE__, __LINE__, (msg));                       \
   } while (0)
+
+//
+//
+//
 
 /** @internal */
 #define HTILS_TEST_FMT(value)                                                  \
@@ -67,6 +78,10 @@ static inline const cstr *htils_test_fail(const cstr *file, i32 line,
       double: "%g",                                                            \
       const char *: "%s",                                                      \
       default: "%p")
+
+//
+//
+//
 
 /**
  * @brief Fails the test when two values differ, printing both and @p msg.
