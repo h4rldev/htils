@@ -4,7 +4,7 @@ on:
   pull_request:
 
 env:
-  CONJURE_VERSION: 0.6.1
+  CONJURE_VERSION: 0.6.2
 
 jobs:
   unix:
@@ -27,16 +27,16 @@ jobs:
             profile: htils-debug-threadsafe
           - os: macos-15-intel
             target: x86_64-apple-darwin
-            profile: htils-debug
+            profile: htils-debug-macos
           - os: macos-15-intel
             target: x86_64-apple-darwin
-            profile: htils-debug-threadsafe
+            profile: htils-debug-macos-threadsafe
           - os: macos-14
             target: aarch64-apple-darwin
-            profile: htils-debug
+            profile: htils-debug-macos
           - os: macos-14
             target: aarch64-apple-darwin
-            profile: htils-debug-threadsafe
+            profile: htils-debug-macos-threadsafe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -84,9 +84,7 @@ jobs:
           name="conjure-$CONJURE_VERSION-x86_64-pc-windows-gnu.zip"
           curl -fsSL -o "$RUNNER_TEMP/conjure.zip" "https://github.com/h4rldev/conjure/releases/download/v$CONJURE_VERSION/$name"
           unzip -o "$RUNNER_TEMP/conjure.zip" -d "$RUNNER_TEMP/cj"
-          mkdir -p "$RUNNER_TEMP/bin"
-          cp "$RUNNER_TEMP"/cj/*.exe "$RUNNER_TEMP/bin/conjure.exe"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cp "$RUNNER_TEMP"/cj/*.exe /usr/bin/conjure.exe
 
       - name: Build and test
         env:
@@ -112,7 +110,7 @@ jobs:
           Expand-Archive conjure.zip -DestinationPath cj
           New-Item -ItemType Directory -Force bin | Out-Null
           Copy-Item (Get-ChildItem cj -Filter *.exe | Select-Object -First 1).FullName bin/conjure.exe
-          "bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "$env:GITHUB_WORKSPACE\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Build and test
         run: conjure as htils-debug-msvc test

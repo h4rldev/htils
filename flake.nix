@@ -19,27 +19,46 @@
 
       nativeInputs = [
         conjure.packages.${system}.default
-        pkgs.gcc
         pkgs.doxygen
       ];
+
+      # Shared libraries are `.so` everywhere but Darwin.
+      libExt =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then "dylib"
+        else "so";
 
       mkHtils = {
         name,
         profile,
-        artifact,
+        lib,
+        kind ? "shared",
         pc,
       }: let
-        artifactStem =
-          pkgs.lib.removePrefix "lib"
-          (pkgs.lib.removeSuffix ".so"
-            (pkgs.lib.removeSuffix ".a" (baseNameOf artifact)));
+        artifact =
+          if kind == "static"
+          then "lib/${profile}/${lib}.a"
+          else "lib/${profile}/${lib}.${libExt}";
+        artifactStem = pkgs.lib.removePrefix "lib" lib;
 
         # Only the debug profiles declare a tests block, so every package runs
-        # the debug suite, threadsafe or not.
+        # the debug suite, threadsafe or not. Darwin has no LeakSanitizer, so it
+        # uses the matching debug profile without `leak`.
+        threadsafe = pkgs.lib.hasInfix "threadsafe" profile;
         testProfile =
-          if pkgs.lib.hasInfix "threadsafe" profile
-          then "htils-debug-threadsafe"
-          else "htils-debug";
+          if pkgs.stdenv.hostPlatform.isDarwin
+          then
+            (
+              if threadsafe
+              then "htils-debug-macos-threadsafe"
+              else "htils-debug-macos"
+            )
+          else
+            (
+              if threadsafe
+              then "htils-debug-threadsafe"
+              else "htils-debug"
+            );
       in
         pkgs.stdenv.mkDerivation {
           pname = name;
@@ -88,42 +107,46 @@
         htils = mkHtils {
           name = "htils";
           profile = "htils-release";
-          artifact = "lib/htils-release/libhtils.so";
+          lib = "libhtils";
           pc = "htils.pc";
         };
 
         htils-static = mkHtils {
           name = "htils-static";
           profile = "htils-release-static";
-          artifact = "lib/htils-release-static/libhtils.a";
+          lib = "libhtils";
+          kind = "static";
           pc = "htils-static.pc";
         };
 
         htils-debug = mkHtils {
           name = "htils-debug";
           profile = "htils-debug";
-          artifact = "lib/htils-debug/libhtils-debug.a";
+          lib = "libhtils-debug";
+          kind = "static";
           pc = "htils-debug.pc";
         };
 
         htils-threadsafe = mkHtils {
           name = "htils-threadsafe";
           profile = "htils-release-threadsafe";
-          artifact = "lib/htils-release-threadsafe/libhtils-threadsafe.so";
+          lib = "libhtils-threadsafe";
           pc = "htils-threadsafe.pc";
         };
 
         htils-debug-threadsafe = mkHtils {
           name = "htils-debug-threadsafe";
           profile = "htils-debug-threadsafe";
-          artifact = "lib/htils-debug-threadsafe/libhtils-debug-threadsafe.a";
+          lib = "libhtils-debug-threadsafe";
+          kind = "static";
           pc = "htils-debug-threadsafe.pc";
         };
 
         htils-threadsafe-static = mkHtils {
           name = "htils-threadsafe-static";
           profile = "htils-release-static-threadsafe";
-          artifact = "lib/htils-release-static-threadsafe/libhtils-threadsafe.a";
+          lib = "libhtils-threadsafe";
+          kind = "static";
           pc = "htils-threadsafe-static.pc";
         };
       };
