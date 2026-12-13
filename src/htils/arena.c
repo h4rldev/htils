@@ -34,7 +34,10 @@
 /** The alignment of an arena, which is the alignment of max_align_t. */
 #define ARENA_ALIGNMENT (_Alignof(max_align_t))
 
-#if defined(__linux__)
+/** Cached system page size, set on first use. */
+static u32 page_size_cache = 0;
+
+#if defined(__linux__) || defined(__APPLE__)
 
 /***********************************/
 
@@ -42,9 +45,6 @@
 #include <unistd.h>
 
 /***********************************/
-
-/** Cached system page size, set on first use. */
-static u32 page_size_cache = 0;
 
 /**
  * @brief Gets the page size of the system.
@@ -132,7 +132,11 @@ static b32 mem_commit(void *ptr, u64 size) {
  * @brief Decommits a chunk of memory from the system.
  *
  * @details Removes the protections with `mprotect()`, then marks the range as
- * unneeded heap with `madvise()`.
+ * unneeded heap with `madvise()`. Linux drops the pages immediately with
+ * `MADV_DONTNEED`; macOS only treats it as an access hint, so it uses
+ * `MADV_FREE`, which lets the kernel reclaim the pages. Both release the
+ * memory, but macOS may do so lazily and does not guarantee zeroed contents
+ * afterwards.
  *
  * @param ptr The pointer to the memory to decommit.
  * @param size The size of the memory to decommit.
@@ -145,7 +149,12 @@ static b32 mem_decommit(void *ptr, u64 size) {
 
   i32 ret = mprotect(ptr, size, PROT_NONE);
   htils_assert(ret == 0 && "Failed to decommit memory, mprotect failed.");
+
+#if defined(__APPLE__)
+  return (i32)madvise(ptr, size, MADV_FREE) == 0;
+#else
   return (i32)madvise(ptr, size, MADV_DONTNEED) == 0;
+#endif
 }
 
 #elif defined(_WIN32)
@@ -248,20 +257,20 @@ static b32 mem_commit(void *ptr, u64 size) {
 /**
  * @brief Decommits a chunk of memory from the system.
  *
- * @details Decommits the virtual address space of @c ptr with `VirtualFree()`.
+ * @details Decommits @c size bytes of virtual address space with
+ * `VirtualFree()`, which requires the size for `MEM_DECOMMIT`; only
+ * `MEM_RELEASE` takes zero.
  *
  * @param ptr The pointer to the memory to decommit.
  * @param size The size of the memory to decommit.
  *
- * @note @c size is unused on Windows; it is kept for API compatibility.
- *
  * @return True if the memory was decommitted, false otherwise.
  */
 static b32 mem_decommit(void *ptr, u64 size) {
-  (void)size;
   htils_assert(ptr != null && "Pointer cannot be null.");
+  htils_assert(size > 0 && "Size must be greater than 0.");
 
-  return (i32)VirtualFree(ptr, 0, MEM_DECOMMIT) != 0;
+  return VirtualFree(ptr, (SIZE_T)size, MEM_DECOMMIT) != 0;
 }
 
 #else
@@ -314,15 +323,15 @@ void *__arena_alloc(struct arena *arena, u64 size) {
   u64 pos_aligned = ALIGN_POW2(arena->pos, ARENA_ALIGNMENT);
   u64 new_pos = pos_aligned + size;
 
-  htils_assert(new_pos < arena->reserved && "Arena is full.");
+  htils_assert(new_pos <= arena->reserved + ARENA_BASE_POS && "Arena is full.");
 
   if (new_pos > arena->commit_pos) {
     u64 chunk_size = arena->committed;
     u64 chunks_needed =
         (new_pos - arena->commit_pos + chunk_size - 1) / chunk_size;
     u64 new_commit_pos = arena->commit_pos + chunks_needed * chunk_size;
-    new_commit_pos =
-        new_commit_pos > arena->reserved ? arena->reserved : new_commit_pos;
+    u64 limit = arena->reserved + ARENA_BASE_POS;
+    new_commit_pos = new_commit_pos > limit ? limit : new_commit_pos;
 
     u8 *mem = (u8 *)arena + arena->commit_pos;
     u64 commit_size = new_commit_pos - arena->commit_pos;

@@ -1,0 +1,118 @@
+name: Test
+on:
+  push:
+  pull_request:
+
+env:
+  CONJURE_VERSION: 0.6.1
+
+jobs:
+  unix:
+    name: ${{ matrix.profile }} (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            profile: htils-debug
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            profile: htils-debug-threadsafe
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            profile: htils-debug
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            profile: htils-debug-threadsafe
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            profile: htils-debug
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            profile: htils-debug-threadsafe
+          - os: macos-14
+            target: aarch64-apple-darwin
+            profile: htils-debug
+          - os: macos-14
+            target: aarch64-apple-darwin
+            profile: htils-debug-threadsafe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install conjure
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          name="conjure-$CONJURE_VERSION-$TARGET"
+          curl -fsSL "https://github.com/h4rldev/conjure/releases/download/v$CONJURE_VERSION/$name.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          mv "$RUNNER_TEMP/$name" "$RUNNER_TEMP/bin/conjure"
+          chmod +x "$RUNNER_TEMP/bin/conjure"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build and test
+        run: conjure as ${{ matrix.profile }} test
+
+  windows-msys2:
+    name: ${{ matrix.profile }} (x86_64-pc-windows-gnu)
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [htils-debug, htils-debug-threadsafe]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-gcc
+            unzip
+
+      - name: Install conjure
+        env:
+          MSYSTEM: MINGW64
+        run: |
+          set -eu
+          name="conjure-$CONJURE_VERSION-x86_64-pc-windows-gnu.zip"
+          curl -fsSL -o "$RUNNER_TEMP/conjure.zip" "https://github.com/h4rldev/conjure/releases/download/v$CONJURE_VERSION/$name"
+          unzip -o "$RUNNER_TEMP/conjure.zip" -d "$RUNNER_TEMP/cj"
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp "$RUNNER_TEMP"/cj/*.exe "$RUNNER_TEMP/bin/conjure.exe"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build and test
+        env:
+          MSYSTEM: MINGW64
+        run: conjure as ${{ matrix.profile }} test
+
+  windows-msvc:
+    name: htils-debug-msvc (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Puts cl and the ASan runtime DLL on PATH; conjure finds MSVC through
+      # vswhere, but the test executable needs the runtime to load.
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install conjure
+        shell: pwsh
+        run: |
+          $name = "conjure-$env:CONJURE_VERSION-x86_64-pc-windows-msvc.zip"
+          $url = "https://github.com/h4rldev/conjure/releases/download/v$env:CONJURE_VERSION/$name"
+          Invoke-WebRequest -Uri $url -OutFile conjure.zip
+          Expand-Archive conjure.zip -DestinationPath cj
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Copy-Item (Get-ChildItem cj -Filter *.exe | Select-Object -First 1).FullName bin/conjure.exe
+          "bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build and test
+        run: conjure as htils-debug-msvc test

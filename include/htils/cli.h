@@ -1,6 +1,11 @@
 #ifndef HTILS_CLI_H
 #define HTILS_CLI_H
 
+/**
+ * @file cli.h
+ * @brief Command-line option parser with generated long and short forms.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

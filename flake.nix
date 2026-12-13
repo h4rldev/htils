@@ -20,7 +20,6 @@
       nativeInputs = [
         conjure.packages.${system}.default
         pkgs.gcc
-        pkgs.mold
         pkgs.doxygen
       ];
 
@@ -133,11 +132,12 @@
         name = "htils";
         description = "A small set of utilities that i use very often.";
 
-        buildInputs = with pkgs; [
-          glibc
-          glibc.static
-          mold
-        ];
+        buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (
+          with pkgs; [
+            glibc
+            glibc.static
+          ]
+        );
 
         packages = with pkgs; [
           bear

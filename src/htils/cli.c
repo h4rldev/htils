@@ -51,12 +51,10 @@ static void cli_usage(htils_cli_t *cli, cstr **argv) {
 /**
  * @brief Creates a short cli argument for an option.
  *
- * @details Uses the first letter of @c name, and the letter after the first
- * '-' or '_', then prefixes the result with '-'. A separator in the last
- * position is ignored, since no letter follows it.
- *
- * @note TODO: make it generate short arguments for option names longer than 2
- * words.
+ * @details Uses the first letter of every word in @c name, then prefixes the
+ * result with '-'. Words are separated by '-' or '_'; consecutive separators
+ * are skipped, and a separator in the last position is ignored, since no letter
+ * follows it.
  *
  * @pre
  * - @c arena and @c name must be valid and cannot be `null`.
@@ -73,25 +71,20 @@ static string *cli_create_short(arena_t *arena, const string *name) {
   htils_assert(name->base[0] != '-' &&
                "Name shouldn't have dashes in the beginning.");
 
-  string *short_name;
+  u64 letters = 1;
+  for (u64 i = 1; i < name->len; i++)
+    if ((name->base[i - 1] == '-' || name->base[i - 1] == '_') &&
+        name->base[i] != '-' && name->base[i] != '_')
+      letters++;
 
-  i64 separator_idx = -1;
-  for (u64 i = 1; i < name->len - 1; i++) {
-    if (name->base[i] == '-' || name->base[i] == '_') {
-      separator_idx = i;
-      break;
-    }
-  }
-  if (separator_idx != -1) {
-    short_name = string_new(arena, 3);
-    short_name->base[0] = '-';
-    short_name->base[1] = name->base[0];
-    short_name->base[2] = name->base[separator_idx + 1];
-  } else {
-    short_name = string_new(arena, 2);
-    short_name->base[0] = '-';
-    short_name->base[1] = name->base[0];
-  }
+  string *short_name = string_new(arena, letters + 1);
+  u64 out = 0;
+  short_name->base[out++] = '-';
+  short_name->base[out++] = name->base[0];
+  for (u64 i = 1; i < name->len; i++)
+    if ((name->base[i - 1] == '-' || name->base[i - 1] == '_') &&
+        name->base[i] != '-' && name->base[i] != '_')
+      short_name->base[out++] = name->base[i];
 
   return short_name;
 }

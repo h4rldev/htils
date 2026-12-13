@@ -1,6 +1,11 @@
 #ifndef HTILS_DARRAY
 #define HTILS_DARRAY
 
+/**
+ * @file darray.h
+ * @brief Type-agnostic dynamic arrays backed by the arena.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>
@@ -194,7 +199,7 @@ static inline da_header_t *da__hdr(void *da) {
     u64 _len = da_len(darray);                                                 \
     htils_assert(_index <= _len && "Index out of bounds.");                    \
                                                                                \
-    __auto_type _item = (item);                                                \
+    htils_auto _item = (item);                                                 \
                                                                                \
     da__grow(arena, darray);                                                   \
                                                                                \

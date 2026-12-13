@@ -1,6 +1,11 @@
 #ifndef HTILS_SORT_H
 #define HTILS_SORT_H
 
+/**
+ * @file sort.h
+ * @brief In-place sorting of contiguous arrays, unstable or stable.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

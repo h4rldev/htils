@@ -1,6 +1,11 @@
 #ifndef HTILS_STRING_H
 #define HTILS_STRING_H
 
+/**
+ * @file string.h
+ * @brief Arena-owned strings with slicing and manipulation helpers.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

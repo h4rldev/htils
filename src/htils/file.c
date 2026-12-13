@@ -7,6 +7,12 @@
 #include <htils/file.h>
 #include <htils/string.h>
 
+#if defined(_WIN32)
+#define fileno _fileno
+#define stat _stat64
+#define fstat _fstati64
+#endif
+
 /***********************************/
 
 u64 file_size_stream(FILE *stream) {

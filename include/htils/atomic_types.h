@@ -1,6 +1,11 @@
 #ifndef HTILS_ATOMIC_TYPES_H
 #define HTILS_ATOMIC_TYPES_H
 
+/**
+ * @file atomic_types.h
+ * @brief Atomic aliases of the basic integer types for thread-safe builds.
+ */
+
 /***********************************/
 
 #include <stdatomic.h>

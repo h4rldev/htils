@@ -1,6 +1,11 @@
 #ifndef HTILS_STRINGMAP_H
 #define HTILS_STRINGMAP_H
 
+/**
+ * @file stringmap.h
+ * @brief Hash map keyed by strings.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

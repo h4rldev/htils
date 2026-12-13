@@ -2,6 +2,11 @@
 #define HTILS_H
 
 /**
+ * @file htils.h
+ * @brief Umbrella header that includes the whole library.
+ */
+
+/**
  * Disables types headers for current translation unit if NO_TYPES are defined.
  */
 #ifndef NO_TYPES

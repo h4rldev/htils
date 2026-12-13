@@ -1,6 +1,11 @@
 #ifndef HTILS_FILE_H
 #define HTILS_FILE_H
 
+/**
+ * @file file.h
+ * @brief File reading, writing, and size helpers.
+ */
+
 /***********************************/
 
 #include <stdio.h>
@@ -9,18 +14,6 @@
 #include <htils/arena.h>
 #include <htils/basictypes.h>
 #include <htils/string.h>
-
-/**
- * Safe macros for `fstat()` and `fileno()` that are compatible across
- * platforms.
- */
-#if defined(_WIN32)
-#include <windows.h>
-
-#define fileno _fileno
-#define stat _stat64
-#define fstat _fstati64
-#endif
 
 /***********************************/
 
@@ -32,8 +25,8 @@
  * structure.
  *
  * `fstat()` and `fileno()` are aliases:
- * - Linux: <a href="https://linux.die.net/man/2/fstat">fstat()</a> and
- * <a href="https://linux.die.net/man/3/fileno">fileno()</a>.
+ * - Linux and macOS: <a href="https://linux.die.net/man/2/fstat">fstat()</a>
+ * and <a href="https://linux.die.net/man/3/fileno">fileno()</a>.
  * - Windows: <a
  * href="https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/fstat-fstat32-fstat64-fstati64-fstat32i64-fstat64i32">_fstati64()</a>
  * and <a

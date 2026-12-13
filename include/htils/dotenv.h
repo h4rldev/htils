@@ -1,6 +1,11 @@
 #ifndef HTILS_DOTENV_H
 #define HTILS_DOTENV_H
 
+/**
+ * @file dotenv.h
+ * @brief `.env` file parsing into the process environment.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

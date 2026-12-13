@@ -1,6 +1,11 @@
 #ifndef HTILS_ARENA_H
 #define HTILS_ARENA_H
 
+/**
+ * @file arena.h
+ * @brief Reserve-and-commit arena allocator that frees in bulk.
+ */
+
 /***********************************/
 
 #ifdef HTILS_THREAD_SAFE

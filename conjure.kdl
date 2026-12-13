@@ -9,14 +9,13 @@ project {
     src "src/htils"
     standard gnu11
     include "include"
-    linker "mold"
   }
 
   profiles {
     htils-debug {
       artifact "htils-debug"
       c_flags -ggdb -g -Og "-fsanitize=address,undefined,leak" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -Wall -Wextra -Wpedantic -Wno-unused-parameter
-      ld_flags "-fsanitize=address,undefined,leak" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -static-libasan -lm
+      ld_flags "-fsanitize=address,undefined,leak" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -lm
 
       tests {
         tests_src "src/testing/htils"
@@ -48,6 +47,28 @@ project {
 
     htils-release-static-threadsafe {
       extends htils-release-threadsafe
+      link static
+    }
+
+    htils-debug-msvc {
+      artifact "htils-debug"
+      standard c11
+      c_flags "/Zi" "/Od" "/W4" "/wd4100"
+      ld_flags "/DEBUG" "/fsanitize=address"
+
+      tests {
+        tests_src "src/testing/htils"
+      }
+    }
+
+    htils-release-msvc {
+      link dynamic
+      standard c11
+      c_flags "/O2" "/W4" "/wd4100"
+    }
+
+    htils-release-static-msvc {
+      extends htils-release-msvc
       link static
     }
   }

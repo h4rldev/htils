@@ -1,6 +1,11 @@
 #ifndef HTILS_MATH_H
 #define HTILS_MATH_H
 
+/**
+ * @file math.h
+ * @brief Single-precision vectors, quaternions, and 4x4 matrices.
+ */
+
 /***********************************/
 
 #include <htils/basictypes.h>

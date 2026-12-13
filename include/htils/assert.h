@@ -1,8 +1,10 @@
 #ifndef HTILS_ASSERT_H
 #define HTILS_ASSERT_H
 
-/** For using the GNU extension `program_invocation_short_name` */
-#define _GNU_SOURCE
+/**
+ * @file assert.h
+ * @brief Runtime assertion macros with file and line diagnostics.
+ */
 
 /***********************************/
 
@@ -11,14 +13,18 @@
 /***********************************/
 
 /**
- * @brief The name of the program, exposed by the GNU standard.
+ * @brief Gets the program name for assertion messages.
  *
- * @details This variable is exposed by the GNU standard, and is used to get the
- * program name without relying on `argv[0]`.
+ * @details Returns `program_invocation_short_name` on Linux, `getprogname()` on
+ * macOS, the base name of the executable from `GetModuleFileNameA()` on
+ * Windows, and a fixed name on any other platform. None of them needs
+ * `argv[0]`.
  *
- * @note This variable depends on GNU extensions, and is not portable.
+ * @return The program name, never `null`.
+ *
+ * @see \ref __htils_assert_fail()
  */
-extern cstr *program_invocation_short_name;
+const cstr *htils_progname(void);
 
 //
 //
@@ -64,7 +70,7 @@ _Noreturn void __htils_assert_fail(const cstr *expr_str, const cstr *executable,
  */
 #define htils_assert(expr)                                                     \
   ((expr) ? (void)0                                                            \
-          : __htils_assert_fail(#expr, program_invocation_short_name,          \
-                                __FILE__, __LINE__, __func__))
+          : __htils_assert_fail(#expr, htils_progname(), __FILE__, __LINE__,   \
+                                __func__))
 
 #endif // !HTILS_ASSERT_H

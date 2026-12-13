@@ -1,6 +1,12 @@
 #ifndef HTILS_STRING_BUILDER_H
 #define HTILS_STRING_BUILDER_H
 
+// include/htils/string_builder.h:4
+/**
+ * @file string_builder.h
+ * @brief Amortized string building from parts.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>

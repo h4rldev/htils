@@ -920,8 +920,9 @@ HTILS_TEST(arena_dealloc_to_atomic) {
   (void)arena_alloc(new_arena, u8, 4);
 
   arena_dealloc_to(new_arena, 0);
-  fprintf(stderr, "arena->pos: %lu\n", atomic_load(&arena->pos));
-  fprintf(stderr, "size of arena: %lu\n", sizeof(arena_t));
+  fprintf(stderr, "arena->pos: %llu\n",
+          (unsigned long long)atomic_load(&arena->pos));
+  fprintf(stderr, "size of arena: %zu\n", sizeof(arena_t));
   HTILS_TEST_ASSERT(atomic_load(&arena->pos) == (sizeof(arena_t)),
                     "Failed to dealloc to 0.");
 
@@ -1391,8 +1392,12 @@ HTILS_TEST(path_join) {
   string *joined1 = path_join(arena, first1, second1);
   HTILS_TEST_ASSERT(joined1, "Joined path is null.");
   HTILS_TEST_ASSERT(joined1->len > 0, "Joined path length is 0.");
-  HTILS_TEST_ASSERT(memcmp(joined1->base, "./src/testing/htils/main.c", 19) ==
-                        0,
+#if defined(_WIN32)
+  cstr *expected = "./src\\testing/htils/main.c";
+#else
+  cstr *expected = "./src/testing/htils/main.c";
+#endif
+  HTILS_TEST_ASSERT(memcmp(joined1->base, expected, 19) == 0,
                     "Failed to join paths.");
 
   return HTILS_TEST_PASS;
@@ -1410,13 +1415,29 @@ HTILS_TEST(path_normalize) {
       {"/..", "/"},
       {"./", "."},
       {"a/", "a"},
-      {"//a//b//", "/a/b"},
+      {"//a//b//", "//a/b"},
       {"../a/..", ".."},
+      {"a/..", "."},
+      {"C:\\foo\\\\bar\\..\\baz", "C:/foo/baz"},
+      {"C:\\", "C:/"},
+      {"C:\\..", "C:/"},
+      {"C:/a/../../..", "C:/"},
+      {"C:foo", "C:foo"},
+      {"C:foo\\bar\\..", "C:foo"},
+      {"//server//share/x", "//server/share/x"},
+      {"\\\\server\\share\\..", "//server"},
+      {"\\\\server\\share", "//server/share"},
   };
 
   for (u64 i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     string *got = path_normalize(arena, string_from_cstr(arena, cases[i].in));
     string *want = string_from_cstr(arena, cases[i].want);
+
+#if defined(_WIN32)
+    for (u64 j = 0; j < want->len; j++)
+      if (want->base[j] == '/')
+        want->base[j] = '\\';
+#endif
 
     HTILS_TEST_ASSERT_EQ_MSG(stringcmpl(got, want), 0, cases[i].in);
   }
@@ -1426,8 +1447,16 @@ HTILS_TEST(path_normalize) {
 
 HTILS_TEST(list_dir) {
   string *dir_path = string_from_cstr(arena, "test_list_dir");
-  if (does_path_exist(dir_path))
-    return HTILS_TEST_SKIP;
+  if (does_path_exist(dir_path)) {
+    string *stale_file = path_join(arena, dir_path, HTILS_STR("alpha.txt"));
+    string *stale_dir = path_join(arena, dir_path, HTILS_STR("beta"));
+    if (does_path_exist(stale_file))
+      path_remove(stale_file);
+    if (does_path_exist(stale_dir))
+      path_remove(stale_dir);
+    HTILS_TEST_ASSERT(path_remove(dir_path),
+                      "Failed to clear the stale directory.");
+  }
 
   HTILS_TEST_ASSERT(make_dir(dir_path), "Failed to make the test directory.");
 
@@ -1490,13 +1519,12 @@ HTILS_TEST(list_dir) {
 }
 
 HTILS_TEST(make_dir) {
+  /* Shared by the file tests, so it may already exist from an earlier run. */
   string *path = string_from_cstr(arena, "tests_out");
 
-  if (does_path_exist(path))
-    return HTILS_TEST_SKIP;
-
   b32 made = make_dir(path);
-  HTILS_TEST_ASSERT(made, "Failed to make directory.");
+  HTILS_TEST_ASSERT(made || does_path_exist(path), "Failed to make directory.");
+  HTILS_TEST_ASSERT(does_path_exist(path), "The directory does not exist.");
 
   return HTILS_TEST_PASS;
 }
@@ -1776,12 +1804,20 @@ HTILS_TEST(dotenv_empty_value) {
 
   i32 amount = htils_dotenv_load(arena, HTILS_STR("./src/testing/htils"));
   HTILS_TEST_ASSERT(amount == 3, "Failed to load empty dotenv values.");
+
+#if defined(_WIN32)
+  /* _putenv_s() removes a variable when the value is empty. */
+  HTILS_TEST_ASSERT(getenv("EMPTY") == null, "EMPTY survived on Windows.");
+  HTILS_TEST_ASSERT(getenv("QUOTED") == null, "QUOTED survived on Windows.");
+  HTILS_TEST_ASSERT(getenv("SPACE") == null, "SPACE survived on Windows.");
+#else
   HTILS_TEST_ASSERT(getenv("EMPTY") && getenv("EMPTY")[0] == '\0',
                     "EMPTY is not empty.");
   HTILS_TEST_ASSERT(getenv("QUOTED") && getenv("QUOTED")[0] == '\0',
                     "QUOTED is not empty.");
   HTILS_TEST_ASSERT(getenv("SPACE") && getenv("SPACE")[0] == '\0',
                     "SPACE is not empty.");
+#endif
 
   b32 removed = path_remove(HTILS_STR("./src/testing/htils/gum.env"));
   HTILS_TEST_ASSERT(removed, "Failed to remove file.");
@@ -1845,8 +1881,9 @@ HTILS_TEST(cli_add) {
 
   cli_add(cli, HTILS_STR("test"), HTILS_STR("Test option"), false);
   cli_add(cli, HTILS_STR("other_test"), HTILS_STR("Test option 2"), true);
+  cli_add(cli, HTILS_STR("one_key_value"), HTILS_STR("Test option 3"), false);
 
-  HTILS_TEST_ASSERT(da_len(cli->options) == 2, "Cli options is not 2.");
+  HTILS_TEST_ASSERT(da_len(cli->options) == 3, "Cli options is not 3.");
   HTILS_TEST_ASSERT(cli->options[0]->name, "Option name is null.");
   HTILS_TEST_ASSERT(cli->options[0]->name->len > 0, "Option name is empty.");
   HTILS_TEST_ASSERT(stringcmp(HTILS_STR("test"), cli->options[0]->name),
@@ -1860,6 +1897,8 @@ HTILS_TEST(cli_add) {
                     "Option cli_short is empty.");
   HTILS_TEST_ASSERT(cli->options[0]->cli_short_short == 't',
                     "Option cli_short_short doesn't match.");
+  HTILS_TEST_ASSERT(stringcmp(cli->options[0]->cli_short, HTILS_STR("-t")),
+                    "Option cli_short doesn't match.");
   HTILS_TEST_ASSERT(cli->options[0]->has_arg == false,
                     "Option has_arg doesn't match.");
 
@@ -1878,11 +1917,21 @@ HTILS_TEST(cli_add) {
                     "Option short cli arg is empty.");
   HTILS_TEST_ASSERT(cli->options[1]->cli_short_short == 'o',
                     "Option short cli arg doesn't match.");
+  HTILS_TEST_ASSERT(stringcmp(cli->options[1]->cli_short, HTILS_STR("-ot")),
+                    "Option short cli arg doesn't match.");
   HTILS_TEST_ASSERT(cli->options[1]->has_arg == true,
+                    "Option has_arg doesn't match.");
+
+  HTILS_TEST_ASSERT(cli->options[2]->cli_short_short == 'o',
+                    "Option short cli arg doesn't match.");
+  HTILS_TEST_ASSERT(stringcmp(cli->options[2]->cli_short, HTILS_STR("-okv")),
+                    "Option short cli arg doesn't match.");
+  HTILS_TEST_ASSERT(cli->options[2]->has_arg == false,
                     "Option has_arg doesn't match.");
 
   return HTILS_TEST_PASS;
 }
+
 HTILS_TEST(parse_cli) {
   int argc = 2;
   cstr *argv[2] = {"-t", "-g"};
@@ -2157,9 +2206,10 @@ HTILS_TEST(sort_stable_keyed) {
   da_new(arena, pairs, n);
 
   srand(99);
-  for (u64 i = 0; i < n; i++)
-    da_append(arena, pairs,
-              ((test_pair_t){.key = (i32)(rand() % 8), .seq = (i32)i}));
+  for (u64 i = 0; i < n; i++) {
+    test_pair_t pair = {.key = (i32)(rand() % 8), .seq = (i32)i};
+    da_append(arena, pairs, pair);
+  }
 
   sort_stable(arena, pairs, n, sizeof(test_pair_t), test_pair_cmp);
 

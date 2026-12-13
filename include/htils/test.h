@@ -1,6 +1,11 @@
 #ifndef HTILS_TEST_H
 #define HTILS_TEST_H
 
+/**
+ * @file test.h
+ * @brief Minimal test framework with colored pass and fail lines.
+ */
+
 /***********************************/
 
 #include <stdio.h>
@@ -96,8 +101,8 @@ static inline const cstr *htils_test_fail(const cstr *file, i32 line,
  */
 #define HTILS_TEST_ASSERT_EQ_MSG(actual, expected, msg)                        \
   do {                                                                         \
-    __auto_type _eq_actual = (actual);                                         \
-    __auto_type _eq_expected = (expected);                                     \
+    htils_auto _eq_actual = (actual);                                          \
+    htils_auto _eq_expected = (expected);                                      \
     const cstr *_eq_msg = (msg);                                               \
     if (!(_eq_actual == _eq_expected)) {                                       \
       static _Thread_local char _eq_want[96];                                  \

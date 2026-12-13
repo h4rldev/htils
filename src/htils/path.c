@@ -11,9 +11,8 @@
 #include <htils/string.h>
 
 #if defined(_WIN32)
-#include <shellapi.h>
 #include <windows.h>
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__APPLE__)
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -37,6 +36,17 @@ static inline b32 is_sep(u8 c) { return c == '/' || c == '\\'; }
 //
 //
 
+/** The separator a normalized path uses on this platform. */
+#if defined(_WIN32)
+static const u8 PATH_NATIVE_SEP = '\\';
+#else
+static const u8 PATH_NATIVE_SEP = '/';
+#endif
+
+//
+//
+//
+
 /**
  * @brief Checks whether a directory entry name is `.` or `..`.
  *
@@ -48,11 +58,6 @@ static b32 is_dot_entry(const cstr *name) {
   return (name[0] == '.' && name[1] == '\0') ||
          (name[0] == '.' && name[1] == '.' && name[2] == '\0');
 }
-
-#if defined(_WIN32)
-/** Type-alias of wchar_t to wcstr for type similarity reasons */
-typedef wchar_t wcstr;
-#endif
 
 //
 //
@@ -68,7 +73,7 @@ string *path_canonical(arena_t *arena, const string *path) {
   const cstr *path_cstr = string_to_cstr(path);
 #if defined(_WIN32)
   cstr *res = _fullpath(null, path_cstr, 0);
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__APPLE__)
   cstr *res = realpath(path_cstr, null);
 #else
 #error "Unsupported platform."
@@ -246,7 +251,7 @@ string *path_join(arena_t *arena, const string *first, const string *second) {
     memcpy(dst, second->base + 1, second->len - 1);
   else if (!first_ends_sep && !second_starts_sep && first->len > 0 &&
            second->len > 0) {
-    *dst++ = '/';
+    *dst++ = PATH_NATIVE_SEP;
     memcpy(dst, second->base, second->len);
   } else
     memcpy(dst, second->base, second->len);
@@ -263,12 +268,30 @@ string *path_normalize(arena_t *arena, const string *path) {
 
   string *out = string_new(arena, path->len);
   u64 out_len = 0;
-  b32 absolute = is_sep(path->base[0]);
-
-  if (absolute)
-    out->base[out_len++] = '/';
-
+  u64 root_len = 0;
   u64 i = 0;
+
+  if (path->len >= 2 && is_sep(path->base[0]) && is_sep(path->base[1])) {
+    out->base[out_len++] = PATH_NATIVE_SEP;
+    out->base[out_len++] = PATH_NATIVE_SEP;
+    root_len = 2;
+    i = 2;
+  } else if (is_sep(path->base[0])) {
+    out->base[out_len++] = PATH_NATIVE_SEP;
+    root_len = 1;
+    i = 1;
+  } else if (path->len >= 2 && path->base[1] == ':') {
+    out->base[out_len++] = path->base[0];
+    out->base[out_len++] = ':';
+    i = 2;
+    root_len = 2;
+    if (i < path->len && is_sep(path->base[i])) {
+      out->base[out_len++] = PATH_NATIVE_SEP;
+      i++;
+      root_len = 3;
+    }
+  }
+
   while (i < path->len) {
     while (i < path->len && is_sep(path->base[i]))
       i++;
@@ -286,28 +309,28 @@ string *path_normalize(arena_t *arena, const string *path) {
 
     if (comp_len == 2 && path->base[start] == '.' &&
         path->base[start + 1] == '.') {
-      b32 last_is_dotdot = out_len >= 2 && out->base[out_len - 1] == '.' &&
-                           out->base[out_len - 2] == '.' &&
-                           (out_len == 2 || is_sep(out->base[out_len - 3]));
+      b32 last_is_dotdot =
+          out_len >= root_len + 2 && out->base[out_len - 1] == '.' &&
+          out->base[out_len - 2] == '.' &&
+          (out_len == root_len + 2 || is_sep(out->base[out_len - 3]));
 
-      if (out_len > (absolute ? 1 : 0) && !last_is_dotdot) {
-        while (out_len > 0 && !is_sep(out->base[out_len - 1]))
+      if (out_len > root_len && !last_is_dotdot) {
+        while (out_len > root_len && !is_sep(out->base[out_len - 1]))
           out_len--;
-        if (out_len > 0)
+        if (out_len > root_len)
           out_len--;
-        if (absolute && out_len == 0)
-          out_len = 1;
-      } else if (!absolute) {
+      } else if (root_len == 0) {
         if (out_len > 0)
-          out->base[out_len++] = '/';
+          out->base[out_len++] = PATH_NATIVE_SEP;
         out->base[out_len++] = '.';
         out->base[out_len++] = '.';
       }
       continue;
     }
 
-    if (out_len > 0 && !is_sep(out->base[out_len - 1]))
-      out->base[out_len++] = '/';
+    if (out_len > 0 && !is_sep(out->base[out_len - 1]) &&
+        out->base[out_len - 1] != ':')
+      out->base[out_len++] = PATH_NATIVE_SEP;
     memcpy(out->base + out_len, path->base + start, comp_len);
     out_len += comp_len;
   }
@@ -342,16 +365,20 @@ dir_entry_t *list_dir(arena_t *arena, const string *path) {
     if (is_dot_entry(data.cFileName))
       continue;
 
-    da_append(
-        arena, entries,
-        ((dir_entry_t){
-            .name = string_from_cstr(arena, data.cFileName),
-            .is_dir = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
-        }));
+    dir_entry_t dir_entry = {
+        .name = string_from_cstr(arena, data.cFileName),
+        .is_dir = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+                  (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0,
+    };
+
+    da_append(arena, entries, dir_entry);
   } while (FindNextFileA(handle, &data));
 
+  b32 complete = GetLastError() == ERROR_NO_MORE_FILES;
   FindClose(handle);
-#elif defined(__linux__)
+  if (!complete)
+    return null;
+#elif defined(__linux__) || defined(__APPLE__)
   DIR *handle = opendir(string_to_cstr(path));
   if (!handle)
     return null;
@@ -369,11 +396,12 @@ dir_entry_t *list_dir(arena_t *arena, const string *path) {
         is_dir = S_ISDIR(st.st_mode);
     }
 
-    da_append(arena, entries,
-              ((dir_entry_t){
-                  .name = string_from_cstr(arena, entry->d_name),
-                  .is_dir = is_dir,
-              }));
+    dir_entry_t dir_entry = {
+        .name = string_from_cstr(arena, entry->d_name),
+        .is_dir = is_dir,
+    };
+
+    da_append(arena, entries, dir_entry);
   }
 
   closedir(handle);
@@ -389,7 +417,7 @@ b32 make_dir(const string *path) {
   htils_assert(path->len > 0 && "Path cannot be empty.");
   htils_assert(path->base && "Path base cannot be null.");
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
   int res = mkdir(string_to_cstr(path), 0755);
   return res == 0;
 #elif defined(_WIN32)
@@ -405,7 +433,7 @@ b32 does_path_exist(const string *path) {
   htils_assert(path->len > 0 && "Path cannot be empty.");
   htils_assert(path->base && "Path base cannot be null.");
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
   struct stat sb;
   return stat(string_to_cstr(path), &sb) == 0;
 #elif defined(_WIN32)
@@ -420,23 +448,18 @@ b32 path_remove(const string *path) {
   htils_assert(path != null && "Path cannot be null.");
   htils_assert(path->len > 0 && "Path cannot be empty.");
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
   return remove(string_to_cstr(path)) == 0;
 #elif defined(_WIN32)
   cstr *path_cstr = string_to_cstr(path);
-
-  wcstr sz_buf[MAX_PATH + 2];
-  int n = MultiByteToWideChar(CP_ACP, 0, path_cstr, -1, sz_buf, MAX_PATH);
-  if (n <= 0)
+  DWORD attrs = GetFileAttributesA(path_cstr);
+  if (attrs == INVALID_FILE_ATTRIBUTES)
     return false;
-  sz_buf[n] = L'\0'; // SHFileOperation needs a double-null terminator
 
-  SHFILEOPSTRUCTW fop = {0};
-  fop.wFunc = FO_DELETE;
-  fop.pFrom = sz_buf;
-  fop.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_ALLOWUNDO;
+  if (attrs & FILE_ATTRIBUTE_DIRECTORY)
+    return RemoveDirectoryA(path_cstr) != 0;
 
-  return SHFileOperationW(&fop) == 0 && !fop.fAnyOperationsAborted;
+  return DeleteFileA(path_cstr) != 0;
 #else
 #error "Unsupported platform."
 #endif

@@ -1,6 +1,11 @@
 #ifndef HTILS_WORKER_H
 #define HTILS_WORKER_H
 
+/**
+ * @file worker.h
+ * @brief Worker tasks that run on their own threads.
+ */
+
 #ifndef HTILS_THREAD_SAFE
 #error "htils workers are only available on thread-safe builds of htils"
 #else

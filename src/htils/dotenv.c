@@ -12,14 +12,6 @@
 #include <htils/path.h>
 #include <htils/string.h>
 
-#if defined(__linux__)
-#include <dirent.h>
-#elif defined(_WIN32)
-#include <windows.h>
-#else
-#error "Unsupported platform."
-#endif
-
 /***********************************/
 
 /**
@@ -35,10 +27,14 @@
  * @return True if the variable was set, false otherwise.
  */
 static b32 dotenv_set_env(const cstr *key, const cstr *value) {
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
   return setenv(key, value, 1) == 0;
 #elif defined(_WIN32)
   return _putenv_s(key, value) == 0;
+#else
+  (void)key;
+  (void)value;
+  return false;
 #endif
 }
 

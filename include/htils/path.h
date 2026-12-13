@@ -1,6 +1,11 @@
 #ifndef HTILS_PATH_H
 #define HTILS_PATH_H
 
+/**
+ * @file path.h
+ * @brief Path, directory, and file-system helpers.
+ */
+
 /***********************************/
 
 #include <htils/arena.h>
@@ -126,7 +131,8 @@ string *path_stem(arena_t *arena, const string *path);
  * @brief Joins @c first and @c second.
  *
  * @details Inserts a separator between the paths when neither has one, and
- * collapses the separator when both have one.
+ * collapses the separator when both have one. The inserted separator is the
+ * platform's native one, `/` on Linux and macOS and `\` on Windows.
  *
  * @pre @c arena, @c first, and @c second must be valid and cannot be `null`;
  * @c first and @c second must also be non-empty.
@@ -147,9 +153,11 @@ string *path_join(arena_t *arena, const string *first, const string *second);
  * @brief Normalizes @c path lexically.
  *
  * @details Removes repeated separators and `.` components, folds `..` into the
- * previous component, keeps a leading separator, and drops a trailing one
- * unless the result is the root. A relative path that folds to nothing becomes
- * `"."`. Every separator is written as `/`.
+ * previous component, keeps the root, and drops a trailing separator unless the
+ * result is the root itself. The root is `/` or `//` for a POSIX path, `C:` or
+ * `C:/` for a drive path, and `\\server\share` for a UNC path. A relative path
+ * that folds to nothing becomes `"."`. Separators are written as the
+ * platform's native one: `/` on Linux and macOS, `\` on Windows.
  *
  * The filesystem is never touched, so `..` is folded as text and symlinks are
  * not resolved; use \ref path_canonical() when the real target matters.
@@ -193,7 +201,7 @@ typedef struct dir_entry {
  *
  * @details Reads the directory with <a
  * href="https://www.man7.org/linux/man-pages/man3/readdir.3.html"
- * target="_blank">readdir()</a> on Linux, or <a
+ * target="_blank">readdir()</a> on Linux and macOS, or <a
  * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfilea"
  * target="_blank">FindFirstFileA()</a> on Windows, and appends one \ref
  * dir_entry_t per entry, skipping `.` and `..`. When `readdir()` reports
@@ -227,7 +235,8 @@ dir_entry_t *list_dir(arena_t *arena, const string *path);
  * @brief Makes a directory.
  *
  * @details Creates the directory at @c path with:
- *  - Linux: <a href="https://www.man7.org/linux/man-pages/man2/mkdir.2.html"
+ *  - Linux and macOS: <a
+ * href="https://www.man7.org/linux/man-pages/man2/mkdir.2.html"
  * target="_blank">mkdir()</a>.
  *  - Windows: <a
  * href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createdirectory"
@@ -254,7 +263,8 @@ b32 make_dir(const string *path);
  * @brief Checks whether the path exists.
  *
  * @details Checks @c path with:
- *  - Linux: <a href="https://www.man7.org/linux/man-pages/man2/stat.2.html"
+ *  - Linux and macOS: <a
+ * href="https://www.man7.org/linux/man-pages/man2/stat.2.html"
  * target="_blank">stat()</a>.
  *  - Windows: <a
  * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileattributesa"
@@ -282,11 +292,17 @@ b32 does_path_exist(const string *path);
  * @brief Removes a file or directory at @c path.
  *
  * @details Removes @c path with:
- *  - Linux: <a href="https://www.man7.org/linux/man-pages/man3/remove.3.html"
+ *  - Linux and macOS: <a
+ * href="https://www.man7.org/linux/man-pages/man3/remove.3.html"
  * target="_blank">remove()</a>.
  *  - Windows: <a
- * href="https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shfileoperationw"
- * target="_blank">ShFileOperationW()</a>.
+ * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-deletefilea"
+ * target="_blank">DeleteFileA()</a> for a file, or <a
+ * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-removedirectorya"
+ * target="_blank">RemoveDirectoryA()</a> for a directory. Nothing goes to the
+ * Recycle Bin, matching `remove()`.
+ *
+ * @note A directory must be empty, on every platform.
  *
  * @pre @c path must be valid and cannot be `null`; it must also be non-empty.
  *
@@ -297,8 +313,8 @@ b32 does_path_exist(const string *path);
  * @see <a
  * href="https://www.man7.org/linux/man-pages/man2/remove.3.html"
  * target="_blank">remove()</a>, <a
- * href="https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shfileoperationw"
- * target="_blank">ShFileOperationW()</a>.
+ * href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-deletefilea"
+ * target="_blank">DeleteFileA()</a>.
  */
 b32 path_remove(const string *path);
 
