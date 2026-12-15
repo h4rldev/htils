@@ -71,15 +71,15 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: CLANG64
           install: >-
-            mingw-w64-x86_64-clang
-            mingw-w64-x86_64-compiler-rt
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-compiler-rt
             unzip
 
       - name: Install conjure
         env:
-          MSYSTEM: MINGW64
+          MSYSTEM: CLANG64
         run: |
           set -eu
           name="conjure-$CONJURE_VERSION-x86_64-pc-windows-gnu.zip"
@@ -89,7 +89,7 @@ jobs:
 
       - name: Build and test
         env:
-          MSYSTEM: MINGW64
+          MSYSTEM: CLANG64
         run: conjure as ${{ matrix.profile }} test
 
   windows-msvc:

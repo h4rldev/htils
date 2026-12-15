@@ -53,7 +53,7 @@ project {
     htils-debug-msvc {
       artifact "htils-debug"
       standard c11
-      c_flags "/Zi" "/Od" "/W4" "/wd4100"
+      c_flags "/Zi" "/FS" "/Od" "/W4" "/wd4100"
       ld_flags "/DEBUG" "/fsanitize=address"
 
       tests {
@@ -89,7 +89,7 @@ project {
       extends htils-debug
       cc "clang"
       artifact "htils-debug"
-      c_flags replace -ggdb -g -Og "-fsanitize=address,undefined" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -Wall -Wextra -Wpedantic -Wno-unused-parameter
+      c_flags replace -ggdb -g -Og "-fsanitize=address,undefined" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -Wall -Wextra -Wpedantic -Wno-unused-parameter -Wno-gnu-auto-type
       ld_flags replace "-fsanitize=address,undefined" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -lm
     }
 
