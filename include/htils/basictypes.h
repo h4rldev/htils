@@ -73,6 +73,19 @@ typedef u32 b32;
 #define htils_auto __auto_type
 #endif
 
+/**
+ * @brief Alignment of the strictest fundamental type.
+ *
+ * @details `_Alignof(max_align_t)` where the C library exposes it (GCC and
+ * Clang). MSVC's C mode has no `max_align_t`, so `_Alignof(long double)` stands
+ * in, the strictest fundamental alignment there.
+ */
+#if defined(_MSC_VER)
+#define HTILS_ALIGNMENT (_Alignof(long double))
+#else
+#define HTILS_ALIGNMENT (_Alignof(max_align_t))
+#endif
+
 /** Make NULL lower-case. */
 #define null NULL
 

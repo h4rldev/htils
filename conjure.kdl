@@ -84,6 +84,20 @@ project {
       artifact "htils-debug-threadsafe"
       c_flags -DHTILS_THREAD_SAFE
     }
+
+    htils-debug-mingw {
+      extends htils-debug
+      cc "clang"
+      artifact "htils-debug"
+      c_flags replace -ggdb -g -Og "-fsanitize=address,undefined" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -Wall -Wextra -Wpedantic -Wno-unused-parameter
+      ld_flags replace "-fsanitize=address,undefined" "-fno-sanitize-recover=all" -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-address-use-after-scope -fno-common -lm
+    }
+
+    htils-debug-mingw-threadsafe {
+      extends htils-debug-mingw
+      artifact "htils-debug-threadsafe"
+      c_flags -DHTILS_THREAD_SAFE
+    }
   }
 
   output {

@@ -31,10 +31,10 @@ jobs:
           - os: macos-15-intel
             target: x86_64-apple-darwin
             profile: htils-debug-macos-threadsafe
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             profile: htils-debug-macos
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             profile: htils-debug-macos-threadsafe
     runs-on: ${{ matrix.os }}
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [htils-debug, htils-debug-threadsafe]
+        profile: [htils-debug-mingw, htils-debug-mingw-threadsafe]
     runs-on: windows-latest
     defaults:
       run:
@@ -73,7 +73,8 @@ jobs:
         with:
           msystem: MINGW64
           install: >-
-            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-clang
+            mingw-w64-x86_64-compiler-rt
             unzip
 
       - name: Install conjure

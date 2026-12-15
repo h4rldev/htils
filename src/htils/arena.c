@@ -32,7 +32,7 @@
   (((u64)(num) + ((u64)(pow) - 1)) & (~((u64)(pow) - 1)))
 
 /** The alignment of an arena, which is the alignment of max_align_t. */
-#define ARENA_ALIGNMENT (_Alignof(max_align_t))
+#define ARENA_ALIGNMENT HTILS_ALIGNMENT
 
 /** Cached system page size, set on first use. */
 static u32 page_size_cache = 0;

@@ -28,8 +28,7 @@ typedef struct da_header {
 
 /** The size of the header of a dynamic array. */
 #define DA_HEADER_SIZE                                                         \
-  ((sizeof(da_header_t) + _Alignof(max_align_t) - 1) &                         \
-   ~(_Alignof(max_align_t) - 1))
+  ((sizeof(da_header_t) + HTILS_ALIGNMENT - 1) & (~(HTILS_ALIGNMENT - 1)))
 
 //
 //

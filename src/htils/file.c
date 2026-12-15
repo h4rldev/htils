@@ -8,6 +8,8 @@
 #include <htils/string.h>
 
 #if defined(_WIN32)
+#include <sys/stat.h>
+
 #define fileno _fileno
 #define stat _stat64
 #define fstat _fstati64
