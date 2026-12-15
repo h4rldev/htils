@@ -62,18 +62,6 @@ typedef u32 b32;
 #endif
 
 /**
- * @brief Type-inferring declaration specifier.
- *
- * @details `__auto_type` on GCC and Clang, `__typeof__` on MSVC, which has no
- * `__auto_type`.
- */
-#if defined(_MSC_VER) && !defined(__clang__)
-#define htils_auto __typeof__
-#else
-#define htils_auto __auto_type
-#endif
-
-/**
  * @brief Alignment of the strictest fundamental type.
  *
  * @details `_Alignof(max_align_t)` where the C library exposes it (GCC and

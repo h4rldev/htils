@@ -198,7 +198,7 @@ static inline da_header_t *da__hdr(void *da) {
     u64 _len = da_len(darray);                                                 \
     htils_assert(_index <= _len && "Index out of bounds.");                    \
                                                                                \
-    htils_auto _item = (item);                                                 \
+    __typeof__((item)) _item = (item);                                         \
                                                                                \
     da__grow(arena, darray);                                                   \
                                                                                \

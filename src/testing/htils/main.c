@@ -28,6 +28,7 @@ static void worker_sleep_ms(long ms) {
 
 typedef struct {
   atomic_int ticks;
+  int target;
   arena_t *scratch_seen;
   arena_t *out;
   cstr *result;
@@ -49,8 +50,9 @@ static htils_worker_step_t worker_slice(void *userdata, arena_t *scratch) {
   (void)scratch;
   atomic_fetch_add(&c->ticks, 1);
   worker_sleep_ms(1);
-  return atomic_load(&c->ticks) >= 5 ? HTILS_WORKER_DONE
-                                     : HTILS_WORKER_CONTINUE;
+  int target = c->target > 0 ? c->target : 5;
+  return atomic_load(&c->ticks) >= target ? HTILS_WORKER_DONE
+                                          : HTILS_WORKER_CONTINUE;
 }
 
 static void worker_result(void *userdata, arena_t *scratch) {
@@ -1012,7 +1014,7 @@ HTILS_TEST(worker_spawn_join) {
                     "worker still running after join");
   HTILS_TEST_ASSERT(atomic_load(&c.ticks) == 5,
                     "single-shot didn't run 5 times");
-  return NULL;
+  return HTILS_TEST_PASS;
 }
 
 HTILS_TEST(worker_join_not_started) {
@@ -1020,7 +1022,7 @@ HTILS_TEST(worker_join_not_started) {
 
   htils_worker_join(&slot);
 
-  return NULL;
+  return HTILS_TEST_PASS;
 }
 
 HTILS_TEST(worker_task_to_done) {
@@ -1032,38 +1034,40 @@ HTILS_TEST(worker_task_to_done) {
   htils_worker_join(&slot);
   HTILS_TEST_ASSERT(atomic_load(&c.ticks) == 5,
                     "sliced task didn't reach 5 slices");
-  return NULL;
+  return HTILS_TEST_PASS;
 }
 
 HTILS_TEST(worker_task_stop) {
   htils_worker_t slot = {0};
   worker_ctx_t c = {0};
+  c.target = 100;
   htils_worker_config_t cfg = htils_worker_config_default();
   HTILS_TEST_ASSERT(htils_worker_spawn_task(&slot, &cfg, worker_slice, &c),
                     "spawn_task failed");
   worker_sleep_ms(4);
   htils_worker_request_stop(&slot);
   htils_worker_join(&slot);
-  HTILS_TEST_ASSERT(atomic_load(&c.ticks) < 5, "task didn't stop early");
-  return NULL;
+  HTILS_TEST_ASSERT(atomic_load(&c.ticks) < 100, "task didn't stop early");
+  return HTILS_TEST_PASS;
 }
 
 HTILS_TEST(worker_task_pause) {
   htils_worker_t slot = {0};
   worker_ctx_t c = {0};
+  c.target = 100;
   htils_worker_config_t cfg = htils_worker_config_default();
   HTILS_TEST_ASSERT(htils_worker_spawn_task(&slot, &cfg, worker_slice, &c),
                     "spawn_task failed");
   worker_sleep_ms(3);
   htils_worker_set_paused(&slot, true);
   worker_sleep_ms(15);
-  i32 during = atomic_load(&c.ticks);
+  u32 during = atomic_load(&c.ticks);
   htils_worker_set_paused(&slot, false);
   htils_worker_join(&slot);
-  HTILS_TEST_ASSERT(atomic_load(&c.ticks) == 5,
+  HTILS_TEST_ASSERT(atomic_load(&c.ticks) == 100,
                     "task didn't finish after resume");
-  HTILS_TEST_ASSERT(during < 5, "task advanced while paused");
-  return NULL;
+  HTILS_TEST_ASSERT(during < 100, "task advanced while paused");
+  return HTILS_TEST_PASS;
 }
 
 HTILS_TEST(worker_result_survives) {
@@ -1083,7 +1087,7 @@ HTILS_TEST(worker_result_survives) {
                     "result data corrupted or lost");
 
   arena_free(c.out);
-  return NULL;
+  return HTILS_TEST_PASS;
 }
 
 #endif
