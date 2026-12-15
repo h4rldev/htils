@@ -97,6 +97,7 @@ project {
       extends htils-debug-mingw
       artifact "htils-debug-threadsafe"
       c_flags -DHTILS_THREAD_SAFE
+      ld_flags -lpthread
     }
   }
 
