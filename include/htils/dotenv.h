@@ -17,10 +17,12 @@
 /**
  * @brief Loads environment variables from a `.env` file.
  *
- * @details Parses `KEY=VALUE` lines and sets each as a process environment
- * variable with `setenv()` (overwriting). @c path may be the `.env` file
- * itself, or a directory containing one, in which case the first `.env`
- * found is used.
+ * @details Parses `KEY=VALUE` lines, with an optional lowercase `export`
+ * prefix, and sets each as a process environment variable with `setenv()`
+ * (overwriting). Values expand `$VAR`, `${VAR}`, and `${VAR:-default}`
+ * references from the process environment, except inside single quotes;
+ * `\$` escapes a literal `$`. @c path may be the `.env` file itself, or a
+ * directory containing one, in which case the first `.env` found is used.
  *
  * @pre
  * - @c path and @c arena must be valid and cannot be `null`.

@@ -1837,6 +1837,75 @@ HTILS_TEST(dotenv_empty_value) {
   return HTILS_TEST_PASS;
 }
 
+HTILS_TEST(dotenv_expansion) {
+  string *contents =
+      string_from_cstr(arena, "export EXPORTED=yes\n"
+                              "BASE=hello\n"
+                              "GREET=$BASE world\n"
+                              "BRACED=${BASE}!\n"
+                              "MISSING=[$HTILS_DOTENV_UNSET_XYZ]\n"
+                              "DEFAULT=${HTILS_DOTENV_UNSET_XYZ:-fallback}\n"
+                              "EMPTY=\n"
+                              "DEFAULT_EMPTY=${EMPTY:-fallback2}\n"
+                              "DEFAULT_SET=${BASE:-fallback3}\n"
+                              "LITERAL='\\$BASE'\n"
+                              "ESCAPED=\\$BASE\n"
+                              "NESTED=${HTILS_DOTENV_UNSET_XYZ:-${BASE}}\n"
+                              "SINGLE='single $BASE'\n"
+                              "DOUBLE=\"double $BASE\"\n"
+                              "SELF_REF=${BASE}${BASE}\n"
+                              "MALFORMED=$ ${} $1 ${UNFINISHED\n");
+  u64 written =
+      write_to_file(HTILS_STR("./src/testing/htils/gum.env"), contents);
+  HTILS_TEST_ASSERT(written == contents->len, "Failed to write to file.");
+
+  i32 amount = htils_dotenv_load(arena, HTILS_STR("./src/testing/htils"));
+  HTILS_TEST_ASSERT(amount == 16, "Failed to load expanded dotenv.");
+
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("yes"), HTILS_STR(getenv("EXPORTED"))),
+                    "export prefix was not stripped.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("hello world"), HTILS_STR(getenv("GREET"))),
+      "Unbraced expansion failed.");
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("hello!"), HTILS_STR(getenv("BRACED"))),
+                    "Braced expansion failed.");
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("[]"), HTILS_STR(getenv("MISSING"))),
+                    "Undefined variable did not expand to empty.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("fallback"), HTILS_STR(getenv("DEFAULT"))),
+      "Default for unset variable failed.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("fallback2"), HTILS_STR(getenv("DEFAULT_EMPTY"))),
+      "Default for empty variable failed.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("hello"), HTILS_STR(getenv("DEFAULT_SET"))),
+      "Default replaced a set variable.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("\\$BASE"), HTILS_STR(getenv("LITERAL"))),
+      "Single-quoted value was expanded.");
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("$BASE"), HTILS_STR(getenv("ESCAPED"))),
+                    "Escaped dollar was not literal.");
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("hello"), HTILS_STR(getenv("NESTED"))),
+                    "Nested default expansion failed.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("single $BASE"), HTILS_STR(getenv("SINGLE"))),
+      "Single-quoted value changed.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("double hello"), HTILS_STR(getenv("DOUBLE"))),
+      "Double-quoted expansion failed.");
+  HTILS_TEST_ASSERT(
+      stringcmp(HTILS_STR("hellohello"), HTILS_STR(getenv("SELF_REF"))),
+      "Adjacent expansions failed.");
+  HTILS_TEST_ASSERT(stringcmp(HTILS_STR("$ ${} $1 ${UNFINISHED"),
+                              HTILS_STR(getenv("MALFORMED"))),
+                    "Malformed references were not literal.");
+
+  b32 removed = path_remove(HTILS_STR("./src/testing/htils/gum.env"));
+  HTILS_TEST_ASSERT(removed, "Failed to remove file.");
+
+  return HTILS_TEST_PASS;
+}
+
 HTILS_TEST(cli_new) {
   int argc = 2;
   cstr *argv[2] = {"test", "test2"};
@@ -2540,6 +2609,7 @@ int main(int argc, cstr **argv) {
 
   HTILS_TEST_RUN(dotenv_load);
   HTILS_TEST_RUN(dotenv_empty_value);
+  HTILS_TEST_RUN(dotenv_expansion);
 
   HTILS_TEST_RUN(cli_new);
   HTILS_TEST_RUN(cli_add);

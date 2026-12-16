@@ -11,6 +11,7 @@
 #include <htils/file.h>
 #include <htils/path.h>
 #include <htils/string.h>
+#include <htils/string_builder.h>
 
 /***********************************/
 
@@ -149,12 +150,243 @@ static void trim_quotes(string_slice *str) {
 //
 
 /**
+ * @brief Checks whether a byte can start a variable name.
+ *
+ * @details Accepts ASCII letters and underscore.
+ *
+ * @param c The byte to check.
+ *
+ * @return True if @c c can start a variable name, false otherwise.
+ */
+static b32 is_var_start(u8 c) {
+  return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+//
+//
+//
+
+/**
+ * @brief Checks whether a byte can continue a variable name.
+ *
+ * @details Accepts ASCII letters, digits, and underscore.
+ *
+ * @param c The byte to check.
+ *
+ * @return True if @c c can continue a variable name, false otherwise.
+ */
+static b32 is_var_char(u8 c) {
+  return is_var_start(c) || (c >= '0' && c <= '9');
+}
+
+//
+//
+//
+
+/**
+ * @brief Looks up an environment variable by name slice.
+ *
+ * @details Copies the name into the arena, NUL-terminates it, and calls
+ * `getenv()`.
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c base must be valid and cannot be `null`.
+ *
+ * @param arena The arena to allocate the temporary name from.
+ * @param base The first byte of the variable name.
+ * @param len The length of the variable name.
+ *
+ * @return The variable's value, or `null` when it is unset.
+ */
+static const cstr *dotenv_lookup(arena_t *arena, const u8 *base, u64 len) {
+  if (len == 0)
+    return null;
+
+  cstr *name = arena_alloc(arena, cstr, len + 1);
+  memcpy(name, base, len);
+  name[len] = '\0';
+  return getenv(name);
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends one byte to a string builder.
+ *
+ * @details Wraps the byte in a temporary \ref string and delegates to
+ * \ref sb_append().
+ *
+ * @pre @c builder must be valid and cannot be `null`.
+ *
+ * @param builder The builder to append to.
+ * @param byte The byte to append.
+ */
+static void dotenv_append_byte(string_builder_t *builder, u8 byte) {
+  string one = {.base = &byte, .len = 1};
+  sb_append(builder, &one);
+}
+
+//
+//
+//
+
+/**
+ * @brief Expands variable references in a byte slice.
+ *
+ * @details Appends @c base to @c builder, replacing `$NAME` and `${NAME}`
+ * with their environment values and supporting `${NAME:-default}` when the
+ * variable is unset or empty. A backslash before `$` emits a literal `$`;
+ * malformed references are emitted literally. Values read from the environment
+ * are not expanded again.
+ *
+ * @pre
+ * - @c arena and @c builder must be valid and cannot be `null`.
+ * - @c base must be valid and cannot be `null`.
+ *
+ * @param arena The arena to allocate temporary names from.
+ * @param builder The builder to append the result to.
+ * @param base The first byte to expand.
+ * @param len The number of bytes to expand.
+ */
+static void expand_slice(arena_t *arena, string_builder_t *builder,
+                         const u8 *base, u64 len) {
+  u64 i = 0;
+  while (i < len) {
+    u8 c = base[i];
+
+    if (c == '\\' && i + 1 < len && base[i + 1] == '$') {
+      dotenv_append_byte(builder, '$');
+      i += 2;
+      continue;
+    }
+
+    if (c != '$') {
+      dotenv_append_byte(builder, c);
+      i++;
+      continue;
+    }
+
+    if (i + 1 >= len) {
+      dotenv_append_byte(builder, '$');
+      break;
+    }
+
+    u8 next = base[i + 1];
+    if (next == '{') {
+      u64 name_start = i + 2;
+      u64 p = name_start;
+      if (p < len && is_var_start(base[p])) {
+        p++;
+        while (p < len && is_var_char(base[p]))
+          p++;
+
+        u64 name_len = p - name_start;
+        if (p < len && base[p] == '}') {
+          const cstr *val = dotenv_lookup(arena, base + name_start, name_len);
+          if (val && val[0] != '\0')
+            sb_append_cstr(builder, val);
+          i = p + 1;
+          continue;
+        }
+
+        if (p + 1 < len && base[p] == ':' && base[p + 1] == '-') {
+          u64 def_start = p + 2;
+          u64 q = def_start;
+          i32 depth = 1;
+          while (q < len) {
+            if (base[q] == '\\' && q + 1 < len && base[q + 1] == '$') {
+              q += 2;
+              continue;
+            }
+            if (q + 1 < len && base[q] == '$' && base[q + 1] == '{') {
+              depth++;
+              q += 2;
+              continue;
+            }
+            if (base[q] == '}') {
+              depth--;
+              if (depth == 0)
+                break;
+            }
+            q++;
+          }
+
+          if (q < len) {
+            const cstr *val = dotenv_lookup(arena, base + name_start, name_len);
+            if (val && val[0] != '\0')
+              sb_append_cstr(builder, val);
+            else
+              expand_slice(arena, builder, base + def_start, q - def_start);
+            i = q + 1;
+            continue;
+          }
+        }
+      }
+
+      dotenv_append_byte(builder, '$');
+      i++;
+      continue;
+    }
+
+    if (is_var_start(next)) {
+      u64 p = i + 1;
+      while (p < len && is_var_char(base[p]))
+        p++;
+
+      const cstr *val = dotenv_lookup(arena, base + i + 1, p - (i + 1));
+      if (val && val[0] != '\0')
+        sb_append_cstr(builder, val);
+      i = p;
+      continue;
+    }
+
+    dotenv_append_byte(builder, '$');
+    i++;
+  }
+}
+
+//
+//
+//
+
+/**
+ * @brief Expands variable references in a value slice.
+ *
+ * @details Builds the expanded value with a \ref string_builder_t.
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c value must be valid and cannot be `null` or empty.
+ *
+ * @param arena The arena to allocate the result from.
+ * @param value The value slice to expand.
+ *
+ * @return The expanded string, or `null` when the result is empty.
+ */
+static string *expand_value(arena_t *arena, const string_slice *value) {
+  string_builder_t *builder = sb_new(arena, value->len);
+  expand_slice(arena, builder, value->base, value->len);
+  if (builder->str->len == 0)
+    return null;
+  return builder->str;
+}
+
+//
+//
+//
+
+/**
  * @brief Parses a line of a `.env` file.
  *
- * @details Skips empty lines, comments, and newlines; splits the line at the
- * first '='; trims and uppercases the key; trims quotes from the value; and
- * stores both in @c arena. Sets @c value to `null` when the line has an empty
- * value.
+ * @details Skips empty lines, comments, and newlines; strips a lowercase
+ * `export` prefix followed by whitespace; splits the line at the first '=';
+ * trims and uppercases the key; trims quotes from the value; expands variable
+ * references in the value unless it was single-quoted; and stores both in
+ * @c arena. Sets @c value to `null` when the line has an empty value or
+ * expands to one.
  *
  * @pre
  * - @c arena and @c line must be valid and cannot be `null`.
@@ -182,13 +414,19 @@ static b32 parse_line(arena_t *arena, string *line, string **key,
   if (line->base[0] == '\n' || line->base[0] == '\r')
     return false;
 
-  i64 idx = string_findc(line, '=');
-  if (idx < 0)
-    return false;
+  u64 start = 0;
+  if (line->len > 6 && memcmp(line->base, "export", 6) == 0 &&
+      isspace((unsigned char)line->base[6]))
+    start = 6;
 
-  string_slice key_slice = {.base = line->base, .len = (u64)idx};
+  u8 *eq = memchr(line->base + start, '=', line->len - start);
+  if (!eq)
+    return false;
+  u64 idx = (u64)(eq - line->base);
+
+  string_slice key_slice = {.base = line->base + start, .len = idx - start};
   string_slice value_slice = {.base = line->base + idx + 1,
-                              .len = line->len - (u64)idx - 1};
+                              .len = line->len - idx - 1};
 
   if (key_slice.len > 0)
     string_trim(&key_slice);
@@ -198,6 +436,9 @@ static b32 parse_line(arena_t *arena, string *line, string **key,
   if (key_slice.len == 0)
     return false;
 
+  b32 literal = value_slice.len >= 2 && value_slice.base[0] == '\'' &&
+                value_slice.base[value_slice.len - 1] == '\'';
+
   to_upper(key_slice);
   if (value_slice.len > 0)
     trim_quotes(&value_slice);
@@ -206,12 +447,14 @@ static b32 parse_line(arena_t *arena, string *line, string **key,
   memcpy(key_string->base, key_slice.base, key_slice.len);
   *key = key_string;
 
-  if (value_slice.len > 0) {
+  if (value_slice.len == 0)
+    *value = null;
+  else if (literal) {
     string *value_string = string_new(arena, value_slice.len);
     memcpy(value_string->base, value_slice.base, value_slice.len);
     *value = value_string;
   } else
-    *value = null;
+    *value = expand_value(arena, &value_slice);
 
   return true;
 }
