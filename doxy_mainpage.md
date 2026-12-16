@@ -86,6 +86,15 @@ and parse with \ref parse_cli.
 
 \ref htils_dotenv_load parses a `.env` file.
 
+## Threads (\ref htils/thread.h "htils/thread.h")
+
+Thread-safe builds only. A small platform layer over POSIX threads and Win32:
+\ref htils_mutex_init and \ref htils_mutex_destroy, \ref htils_mutex_lock and
+\ref htils_mutex_unlock; \ref htils_cond_init and \ref htils_cond_destroy,
+\ref htils_cond_wait, \ref htils_cond_signal and \ref htils_cond_broadcast;
+and \ref htils_thread_start, \ref htils_thread_join and
+\ref htils_thread_detach for a \ref htils_thread_t.
+
 ## Workers (\ref htils/worker.h "htils/worker.h")
 
 Thread-safe builds only. \ref htils_worker_t runs tasks off the main thread:
