@@ -2383,7 +2383,9 @@ HTILS_TEST(math_matrices) {
           test_near(back.m[10], 1.0f) && test_near(back.m[12], 0.0f) &&
           test_near(back.m[13], 0.0f) && test_near(back.m[14], 0.0f),
       "A matrix times its inverse is not the identity.");
-  HTILS_TEST_ASSERT(test_near(mat4_inverse((mat4){.m = {0}}).m[0], 1.0f),
+
+  mat4 singular = mat4_inverse((mat4){.m = {0}});
+  HTILS_TEST_ASSERT(test_near(singular.m[0], 1.0f),
                     "The inverse of a singular matrix is not the identity.");
 
   vec3 seen = mat4_mul_point(mat4_look_at((vec3){0.0f, 0.0f, 5.0f},

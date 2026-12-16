@@ -109,7 +109,7 @@ static string *find_first_env_file(arena_t *arena, const string *path) {
  */
 static void to_upper(string_slice str_slice) {
   for (u64 i = 0; i < str_slice.len; i++)
-    str_slice.base[i] = toupper(str_slice.base[i]);
+    str_slice.base[i] = (char)toupper(str_slice.base[i]);
 }
 
 //

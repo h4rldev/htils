@@ -247,12 +247,11 @@ void *sm_get(stringmap_t *map, const string *key) {
         return entry->value;
       break;
     }
+
     idx = (idx + 1) % map->capacity;
     if (idx == start_idx)
       return null;
   }
-
-  return null;
 }
 
 void sm_foreach(stringmap_t *map, sm_visit_t visit, void *userdata) {

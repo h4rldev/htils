@@ -53,7 +53,7 @@ project {
     htils-debug-msvc {
       artifact "htils-debug"
       standard c11
-      c_flags "/Zi" "/FS" "/Od" "/W4" "/wd4100"
+      c_flags "/Zi" "/FS" "/Od" "/W4" "/wd4100" "/D_CRT_SECURE_NO_WARNINGS"
       ld_flags "/DEBUG" "/fsanitize=address"
 
       tests {
@@ -64,13 +64,13 @@ project {
     htils-debug-msvc-threadsafe {
       extends htils-debug-msvc
       artifact "htils-debug-threadsafe"
-      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics"
+      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics" "/D_CRT_SECURE_NO_WARNINGS"
     }
 
     htils-release-msvc {
       link dynamic
       standard c11
-      c_flags "/O2" "/W4" "/wd4100"
+      c_flags "/O2" "/W4" "/wd4100" "/D_CRT_SECURE_NO_WARNINGS"
     }
 
     htils-release-static-msvc {
@@ -81,7 +81,7 @@ project {
     htils-release-msvc-threadsafe {
       extends htils-release-msvc
       artifact "htils-threadsafe"
-      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics"
+      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics" "/D_CRT_SECURE_NO_WARNINGS"
     }
 
     htils-release-static-msvc-threadsafe {
