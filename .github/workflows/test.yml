@@ -93,7 +93,11 @@ jobs:
         run: conjure as ${{ matrix.profile }} test
 
   windows-msvc:
-    name: htils-debug-msvc (x86_64-pc-windows-msvc)
+    name: ${{ matrix.profile }} (x86_64-pc-windows-msvc)
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [htils-debug-msvc, htils-debug-msvc-threadsafe]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -114,4 +118,4 @@ jobs:
           "$env:GITHUB_WORKSPACE\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Build and test
-        run: conjure as htils-debug-msvc test
+        run: conjure as ${{ matrix.profile }} test

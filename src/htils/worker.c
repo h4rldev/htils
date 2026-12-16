@@ -22,15 +22,15 @@
  *
  * @return Always `null`.
  */
-static void *htils_worker_entry(void *arg) {
+static void htils_worker_entry(void *arg) {
   htils_worker_t *worker = (htils_worker_t *)arg;
 
   if (worker->task) {
     while (atomic_load(&worker->running)) {
-      pthread_mutex_lock(&worker->pause_mtx);
+      htils_mutex_lock(&worker->pause_mtx);
       while (atomic_load(&worker->pause) && atomic_load(&worker->running))
-        pthread_cond_wait(&worker->pause_cnd, &worker->pause_mtx);
-      pthread_mutex_unlock(&worker->pause_mtx);
+        htils_cond_wait(&worker->pause_cnd, &worker->pause_mtx);
+      htils_mutex_unlock(&worker->pause_mtx);
 
       if (!atomic_load(&worker->running))
         break;
@@ -47,7 +47,6 @@ static void *htils_worker_entry(void *arg) {
     arena_clear(worker->scratch);
 
   atomic_store(&worker->running, false);
-  return null;
 }
 
 //
@@ -91,25 +90,25 @@ static b32 htils_worker_start(htils_worker_t *worker,
     worker->scratch = arena_new(GiB(1), MiB(1));
 
   if (!worker->primitives_init) {
-    if (pthread_mutex_init(&worker->pause_mtx, null) != 0) {
+    if (!htils_mutex_init(&worker->pause_mtx)) {
       fprintf(stderr, "[htils] failed to create worker mutex for worker %p\n",
               (void *)worker);
       atomic_store(&worker->running, false);
       return false;
     }
 
-    if (pthread_cond_init(&worker->pause_cnd, null) != 0) {
+    if (!htils_cond_init(&worker->pause_cnd)) {
       fprintf(stderr,
               "[htils] failed to create worker condition for worker %p\n",
               (void *)worker);
-      pthread_mutex_destroy(&worker->pause_mtx);
+      htils_mutex_destroy(&worker->pause_mtx);
       atomic_store(&worker->running, false);
       return false;
     }
     worker->primitives_init = true;
   }
 
-  if (pthread_create(&worker->thread, null, htils_worker_entry, worker) != 0) {
+  if (!htils_thread_start(&worker->thread, htils_worker_entry, worker)) {
     fprintf(stderr, "[htils] failed to create worker thread for worker %p\n",
             (void *)worker);
     atomic_store(&worker->running, false);
@@ -118,7 +117,7 @@ static b32 htils_worker_start(htils_worker_t *worker,
 
   worker->started = true;
   if (config->detach)
-    pthread_detach(worker->thread);
+    htils_thread_detach(&worker->thread);
 
   return true;
 }
@@ -163,9 +162,9 @@ void htils_worker_request_stop(htils_worker_t *worker) {
   if (!worker)
     return;
   atomic_store(&worker->running, false);
-  pthread_mutex_lock(&worker->pause_mtx); // wake a paused worker so it can exit
-  pthread_cond_signal(&worker->pause_cnd);
-  pthread_mutex_unlock(&worker->pause_mtx);
+  htils_mutex_lock(&worker->pause_mtx); // wake a paused worker so it can exit
+  htils_cond_signal(&worker->pause_cnd);
+  htils_mutex_unlock(&worker->pause_mtx);
 }
 
 void htils_worker_set_paused(htils_worker_t *worker, b32 paused) {
@@ -173,9 +172,9 @@ void htils_worker_set_paused(htils_worker_t *worker, b32 paused) {
     return;
   atomic_store(&worker->pause, paused ? true : false);
   if (!paused) {
-    pthread_mutex_lock(&worker->pause_mtx);
-    pthread_cond_signal(&worker->pause_cnd);
-    pthread_mutex_unlock(&worker->pause_mtx);
+    htils_mutex_lock(&worker->pause_mtx);
+    htils_cond_signal(&worker->pause_cnd);
+    htils_mutex_unlock(&worker->pause_mtx);
   }
 }
 
@@ -203,7 +202,7 @@ b32 htils_worker_should_stop(const htils_worker_t *worker) {
 void htils_worker_join(htils_worker_t *worker) {
   if (!worker || worker->detached || !worker->started)
     return;
-  pthread_join(worker->thread, null);
+  htils_thread_join(&worker->thread);
 }
 
 #else

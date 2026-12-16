@@ -61,6 +61,12 @@ project {
       }
     }
 
+    htils-debug-msvc-threadsafe {
+      extends htils-debug-msvc
+      artifact "htils-debug-threadsafe"
+      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics"
+    }
+
     htils-release-msvc {
       link dynamic
       standard c11
@@ -69,6 +75,17 @@ project {
 
     htils-release-static-msvc {
       extends htils-release-msvc
+      link static
+    }
+
+    htils-release-msvc-threadsafe {
+      extends htils-release-msvc
+      artifact "htils-threadsafe"
+      c_flags "/DHTILS_THREAD_SAFE" "/experimental:c11atomics"
+    }
+
+    htils-release-static-msvc-threadsafe {
+      extends htils-release-msvc-threadsafe
       link static
     }
 

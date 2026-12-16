@@ -18,12 +18,20 @@
 #include <htils/test.h>
 
 #ifdef HTILS_THREAD_SAFE
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <htils/atomic_types.h>
 #include <htils/worker.h>
 
 static void worker_sleep_ms(long ms) {
+#ifdef _WIN32
+  Sleep((DWORD)ms);
+#else
   struct timespec ts = {.tv_sec = ms / 1000, .tv_nsec = (ms % 1000) * 1000000L};
   nanosleep(&ts, null);
+#endif
 }
 
 typedef struct {

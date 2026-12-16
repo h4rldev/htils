@@ -9,9 +9,10 @@
 /***********************************/
 
 #ifdef HTILS_THREAD_SAFE
-#include <htils/atomic_types.h>
-#include <pthread.h>
 #include <stdatomic.h>
+
+#include <htils/atomic_types.h>
+#include <htils/thread.h>
 #endif
 
 #include <htils/basictypes.h>
@@ -42,12 +43,12 @@ typedef struct arena {
  * @brief An atomic arena.
  */
 typedef struct arena {
-  u64 reserved;    /**< The size of the arena. */
-  u64 committed;   /**< The size of the initially committed region. */
-  atomic_u64 pos;  /**< The current position of the heap. */
-  u64 commit_pos;  /**< The current position of the committed heap. */
-  atomic_u64 peak; /**< The largest used size since creation. */
-  pthread_mutex_t commit_mtx; /**< The mutex for the committed position. */
+  u64 reserved;             /**< The size of the arena. */
+  u64 committed;            /**< The size of the initially committed region. */
+  atomic_u64 pos;           /**< The current position of the heap. */
+  u64 commit_pos;           /**< The current position of the committed heap. */
+  atomic_u64 peak;          /**< The largest used size since creation. */
+  htils_mutex_t commit_mtx; /**< The mutex for the committed position. */
 } arena_t;
 #endif
 

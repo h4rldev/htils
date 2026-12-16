@@ -27,6 +27,7 @@
 #include <htils/string_builder.h>
 #include <htils/stringmap.h>
 #include <htils/test.h>
+#include <htils/thread.h>
 #include <htils/worker.h>
 #endif
 
@@ -83,6 +84,10 @@
 
 #ifdef HTILS_USE_TEST
 #include <htils/test.h>
+#endif
+
+#ifdef HTILS_USE_THREAD
+#include <htils/thread.h>
 #endif
 
 #ifdef HTILS_USE_WORKER

@@ -12,12 +12,12 @@
 
 /***********************************/
 
-#include <pthread.h>
 #include <stdatomic.h>
 
 #include <htils/arena.h>
 #include <htils/atomic_types.h>
 #include <htils/basictypes.h>
+#include <htils/thread.h>
 
 /***********************************/
 
@@ -100,16 +100,16 @@ typedef struct htils_worker_config {
  * sliced @c task (exactly one is set).
  */
 typedef struct htils_worker {
-  pthread_t thread;     /**< The worker thread. */
-  arena_t *scratch;     /**< Private temp arena, cleared each task. */
-  atomic_b32 running;   /**< Cleared when the task finishes or is stopped. */
-  atomic_b32 pause;     /**< Pauses a sliced task between slices. */
-  b32 detached;         /**< Whether the worker is fire-and-forget. */
-  htils_worker_fn_t fn; /**< The active single-shot body, or `null`. */
-  htils_worker_task_t task;  /**< The active sliced body, or `null`. */
-  void *userdata;            /**< The active task context. */
-  pthread_mutex_t pause_mtx; /**< Guards the pause wait. */
-  pthread_cond_t pause_cnd;  /**< Signalled on resume or stop. */
+  htils_thread_t thread; /**< The worker thread. */
+  arena_t *scratch;      /**< Private temp arena, cleared each task. */
+  atomic_b32 running;    /**< Cleared when the task finishes or is stopped. */
+  atomic_b32 pause;      /**< Pauses a sliced task between slices. */
+  b32 detached;          /**< Whether the worker is fire-and-forget. */
+  htils_worker_fn_t fn;  /**< The active single-shot body, or `null`. */
+  htils_worker_task_t task; /**< The active sliced body, or `null`. */
+  void *userdata;           /**< The active task context. */
+  htils_mutex_t pause_mtx;  /**< Guards the pause wait. */
+  htils_cond_t pause_cnd;   /**< Signalled on resume or stop. */
   b32 primitives_init; /**< Whether the mutex and condition were initialized. */
   b32 started; /**< Whether @ref thread was created and can be joined. */
 } htils_worker_t;
