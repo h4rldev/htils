@@ -49,6 +49,7 @@ static void *htils_thread_entry(void *arg) {
 b32 htils_mutex_init(htils_mutex_t *mutex) {
 #ifdef _WIN32
   InitializeSRWLock(&mutex->lock);
+  return true;
 #else
   return pthread_mutex_init(&mutex->native, null) == 0;
 #endif
@@ -81,6 +82,7 @@ void htils_mutex_unlock(htils_mutex_t *mutex) {
 b32 htils_cond_init(htils_cond_t *cond) {
 #ifdef _WIN32
   InitializeConditionVariable(&cond->native);
+  return true;
 #else
   return pthread_cond_init(&cond->native, null) == 0;
 #endif

@@ -251,6 +251,7 @@ void *sm_get(stringmap_t *map, const string *key) {
     if (idx == start_idx)
       return null;
   }
+
   return null;
 }
 
