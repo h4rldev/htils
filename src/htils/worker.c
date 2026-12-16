@@ -2,10 +2,10 @@
 
 /***********************************/
 
-#include <pthread.h>
 #include <stdio.h>
 
 #include <htils/arena.h>
+#include <htils/thread.h>
 #include <htils/worker.h>
 
 /***********************************/

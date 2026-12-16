@@ -80,7 +80,7 @@ void htils_mutex_unlock(htils_mutex_t *mutex) {
 
 b32 htils_cond_init(htils_cond_t *cond) {
 #ifdef _WIN32
-  InitiqlizeConditionVariable(&cond->native);
+  InitializeConditionVariable(&cond->native);
 #else
   return pthread_cond_init(&cond->native, null) == 0;
 #endif
