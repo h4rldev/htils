@@ -7,6 +7,7 @@
 #include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>
+#include <htils/math.h>
 
 #ifdef HTILS_THREAD_SAFE
 #include <stdatomic.h>
@@ -16,9 +17,6 @@
 #endif
 
 /***********************************/
-
-#define MIN(a, b) ((a < b) ? a : b)
-#define MAX(a, b) ((a > b) ? a : b)
 
 /**
  * @brief Aligns @c num to a power of 2.
@@ -354,7 +352,7 @@ void *__arena_alloc(struct arena *arena, u64 size) {
 void __arena_dealloc(struct arena *arena, u64 size) {
   htils_assert(arena != null && "Arena cannot be null.");
 
-  size = MIN(size, arena->pos - ARENA_BASE_POS);
+  size = htils_min(size, arena->pos - ARENA_BASE_POS);
   arena->pos -= size;
 }
 

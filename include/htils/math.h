@@ -102,6 +102,40 @@ typedef struct {
 //
 
 /**
+ * @brief Returns the smaller of two values.
+ *
+ * @details Evaluates its arguments more than once, so avoid arguments with
+ * side effects.
+ *
+ * @param a The first value.
+ * @param b The second value.
+ * @return The smaller value.
+ * @see \ref htils_max
+ */
+#define htils_min(a, b) ((a < b) ? a : b)
+
+//
+//
+//
+
+/**
+ * @brief Returns the larger of two values.
+ *
+ * @details Evaluates its arguments more than once, so avoid arguments with
+ * side effects.
+ *
+ * @param a The first value.
+ * @param b The second value.
+ * @return The larger value.
+ * @see \ref htils_min
+ */
+#define htils_max(a, b) ((a > b) ? a : b)
+
+//
+//
+//
+
+/**
  * @brief Clamps a value into an inclusive range.
  *
  * @details The bounds are not compared against each other, so `low` must not
