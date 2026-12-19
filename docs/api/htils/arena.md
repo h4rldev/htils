@@ -117,6 +117,8 @@ Allocates a chunk of memory from the arena.
 
 Advances the arena position and returns the allocated chunk. It is a macro so the caller can name the element type; committing more memory when needed is handled by \_\_arena_alloc().
 
+`arena_t *arena = arena_new(MiB(64), KiB(64)); i32 *values = arena_alloc(arena, i32, 16); // 16 i32s, position advanced by 64 bytes values[0] = 42; char *name = arena_alloc(arena, char, 32); // 32 chars, contents uninitialized`
+
 <div class="formalpara">
 
 <div class="title">
@@ -139,11 +141,11 @@ Parameters
 
 </div>
 
-|       |                                    |
-|-------|------------------------------------|
-| arena | The arena to allocate from.        |
-| type  | The type of the chunk to allocate. |
-| size  | The size of the chunk to allocate. |
+|       |                                            |
+|-------|--------------------------------------------|
+| arena | The arena to allocate from.                |
+| type  | The type of the chunk to allocate.         |
+| size  | The number of `type` elements to allocate. |
 
 </div>
 
@@ -187,6 +189,8 @@ Allocates a chunk of zeroed memory from the arena.
 
 Advances the arena position and returns the allocated chunk. It is a macro so the caller can name the element type; committing more memory when needed is handled by \_\_arena_alloc_zeroed().
 
+`arena_t *arena = arena_new(MiB(64), KiB(64)); i32 *zeros = arena_alloc_zeroed(arena, i32, 16); // 16 i32s, all zero`
+
 <div class="formalpara">
 
 <div class="title">
@@ -209,11 +213,11 @@ Parameters
 
 </div>
 
-|       |                                    |
-|-------|------------------------------------|
-| arena | The arena to allocate from.        |
-| type  | The type of the chunk to allocate. |
-| size  | The size of the chunk to allocate. |
+|       |                                            |
+|-------|--------------------------------------------|
+| arena | The arena to allocate from.                |
+| type  | The type of the chunk to allocate.         |
+| size  | The number of `type` elements to allocate. |
 
 </div>
 
@@ -257,6 +261,8 @@ Deallocates a chunk of memory from the arena.
 
 Moves the arena position back by the size of the chunk. It is a macro so the caller can name the element type; the work is done in \_\_arena_dealloc().
 
+`i32 *values = arena_alloc(arena, i32, 16); // Hand the 16 i32s back: the position moves back to where it was before // the allocation, so a later arena_alloc() reuses the same bytes. arena_dealloc(arena, i32, 16);`
+
 <div class="formalpara">
 
 <div class="title">
@@ -279,11 +285,11 @@ Parameters
 
 </div>
 
-|       |                                      |
-|-------|--------------------------------------|
-| arena | The arena to deallocate from.        |
-| type  | The type of the chunk to deallocate. |
-| size  | The size of the chunk to deallocate. |
+|       |                                              |
+|-------|----------------------------------------------|
+| arena | The arena to deallocate from.                |
+| type  | The type of the chunk to deallocate.         |
+| size  | The number of `type` elements to deallocate. |
 
 </div>
 
