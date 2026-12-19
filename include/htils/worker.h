@@ -119,7 +119,25 @@ typedef struct htils_worker {
 //
 
 /**
- * @brief Returns the default worker options (detached).
+ * @brief Returns the default worker options.
+ *
+ * @details Returns a zero-initialized \ref htils_worker_config_t, so @c detach
+ * is false and the worker is joinable with \ref htils_worker_join(). Passing
+ * `null` as @c config to \ref htils_worker_spawn() or
+ * \ref htils_worker_spawn_task() uses these defaults. Set @c detach to true
+ * for a fire-and-forget worker, which is polled with
+ * \ref htils_worker_running() instead of joined.
+ *
+ * @code{.c}
+ * htils_worker_config_t cfg = htils_worker_config_default();
+ * htils_worker_spawn(&worker, &cfg, fn, userdata);
+ * htils_worker_join(&worker);
+ * @endcode
+ *
+ * @return A default \ref htils_worker_config_t with @c detach set to false.
+ *
+ * @see \ref htils_worker_spawn(), \ref htils_worker_spawn_task(),
+ * \ref htils_worker_join().
  */
 htils_worker_config_t htils_worker_config_default(void);
 

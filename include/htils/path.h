@@ -162,6 +162,12 @@ string *path_join(arena_t *arena, const string *first, const string *second);
  * The filesystem is never touched, so `..` is folded as text and symlinks are
  * not resolved; use \ref path_canonical() when the real target matters.
  *
+ * @code{.c}
+ * string *clean = path_normalize(arena,
+ *     string_from_cstr(arena, "a/b/../c/./d/"));
+ * // "a/c/d" on Linux and macOS
+ * @endcode
+ *
  * @note `"a/../.."` becomes `".."`, and `"/.."` becomes `"/"`.
  *
  * @pre @c arena and @c path must be valid and cannot be `null`; @c path must

@@ -86,10 +86,26 @@ htils_cli_t *cli_new(arena_t *arena, i64 argc, cstr **argv, const string *name,
 /**
  * @brief Adds an option to the cli.
  *
- * @details Generates the short and long forms from @c name, adds the option to
- * the usage text, and records whether it takes an argument.
+ * @details Copies @c name and @c desc into the cli's arena, then generates two
+ * forms from @c name: the long form `--<name>`, and the short form made of `-`
+ * followed by the first letter of every word, where words are separated by `-`
+ * or `_`, consecutive separators are skipped, and a trailing separator is
+ * ignored. For example, `output-file` becomes `--output-file` and `-ot`, with
+ * `-o` also accepted as the single-letter short. The option is appended to the
+ * list printed by the cli's usage function, and @c requires_arg is recorded so
+ * \ref parse_cli() can require an argument after it.
  *
- * @pre @c cli, @c name, and @c desc must be valid and cannot be `null`.
+ * @code{.c}
+ * cli_add(cli, string_from_cstr(arena, "output-file"),
+ *         string_from_cstr(arena, "Write output to a file"), true);
+ * // accepts --output-file, -ot, and -o <arg>
+ * @endcode
+ *
+ * @note `-h` and `--help` are handled by \ref parse_cli() unless an option
+ * already claims `h`.
+ *
+ * @pre @c cli, @c name, and @c desc must be valid and cannot be `null`;
+ * @c name must also be non-empty and must not start with `-`.
  *
  * @param cli The cli to add the option to.
  * @param name The name of the option.
