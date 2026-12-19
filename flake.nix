@@ -165,6 +165,7 @@
         packages = with pkgs; [
           bear
           doxygen
+          pandoc
           bun
           conjure.packages.${system}.default
 
