@@ -1,7 +1,5 @@
 # temp_arena Struct Reference
 
-temp_arena
-
 A temporary arena.
 
 `#include <arena.h>`
@@ -20,27 +18,11 @@ A temporary arena.
 
 ### arena
 
-arena
-
-temp_arena
-
-temp_arena
-
-arena
-
 `struct arena* temp_arena::arena`
 
 The arena to create the temporary arena from.
 
 ### start_pos
-
-start_pos
-
-temp_arena
-
-temp_arena
-
-start_pos
 
 `u64 temp_arena::start_pos`
 

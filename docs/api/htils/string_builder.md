@@ -1,7 +1,5 @@
 # include/htils/string_builder.h File Reference
 
-include/htils/string_builder.h
-
 Amortized string building from parts.
 
     #include <htils/arena.h>
@@ -46,14 +44,6 @@ Amortized string building from parts.
 
 ### string_builder_t
 
-string_builder_t
-
-string_builder.h
-
-string_builder.h
-
-string_builder_t
-
 `typedef struct string_builder string_builder_t`
 
 A growable buffer for building a string out of parts.
@@ -68,14 +58,6 @@ The buffer belongs to the arena and is never freed, and a growth abandons the ol
 ## Function Documentation
 
 ### sb_append()
-
-sb_append
-
-string_builder.h
-
-string_builder.h
-
-sb_append
 
 `u64 sb_append (string_builder_t * builder, const string * src)`
 
@@ -136,14 +118,6 @@ sb_new(), string_concat().
 
 ### sb_append_cstr()
 
-sb_append_cstr
-
-string_builder.h
-
-string_builder.h
-
-sb_append_cstr
-
 `u64 sb_append_cstr (string_builder_t * builder, const cstr * src)`
 
 Appends a NUL-terminated string to the builder.
@@ -202,14 +176,6 @@ sb_append(), sb_appendf().
 </div>
 
 ### sb_appendf()
-
-sb_appendf
-
-string_builder.h
-
-string_builder.h
-
-sb_appendf
 
 `u64 sb_appendf (string_builder_t * builder, const cstr * fmt, ...)`
 
@@ -273,14 +239,6 @@ sb_append(), string_concatf().
 </div>
 
 ### sb_new()
-
-sb_new
-
-string_builder.h
-
-string_builder.h
-
-sb_new
 
 `string_builder_t * sb_new (arena_t * arena, u64 cap)`
 

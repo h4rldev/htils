@@ -1,7 +1,5 @@
 # include/htils/assert.h File Reference
 
-include/htils/assert.h
-
 Runtime assertion macros with file and line diagnostics.
 
     #include <htils/basictypes.h>
@@ -29,14 +27,6 @@ Runtime assertion macros with file and line diagnostics.
 ## Macro Definition Documentation
 
 ### htils_assert
-
-htils_assert
-
-assert.h
-
-assert.h
-
-htils_assert
 
 `#define htils_assert( expr)`
 
@@ -84,14 +74,6 @@ See also
 
 ### \_\_htils_assert_fail()
 
-\_\_htils_assert_fail
-
-assert.h
-
-assert.h
-
-\_\_htils_assert_fail
-
 `_Noreturn void __htils_assert_fail (const cstr * expr_str, const cstr * executable, const cstr * file, u32 line, const cstr * func)`
 
 Terminates the program with an error message.
@@ -132,14 +114,6 @@ htils_assert(), exit()
 </div>
 
 ### htils_progname()
-
-htils_progname
-
-assert.h
-
-assert.h
-
-htils_progname
 
 `const cstr * htils_progname (void )`
 

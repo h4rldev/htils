@@ -1,7 +1,5 @@
 # arena_stats_t Struct Reference
 
-arena_stats_t
-
 A snapshot of an arena's memory usage.
 
 `#include <arena.h>`
@@ -38,27 +36,11 @@ arena_get_stats()
 
 ### committed
 
-committed
-
-arena_stats_t
-
-arena_stats_t
-
-committed
-
 `u64 arena_stats_t::committed`
 
 The bytes currently committed, header included.
 
 ### peak
-
-peak
-
-arena_stats_t
-
-arena_stats_t
-
-peak
 
 `u64 arena_stats_t::peak`
 
@@ -66,27 +48,11 @@ The largest used size since creation.
 
 ### reserved
 
-reserved
-
-arena_stats_t
-
-arena_stats_t
-
-reserved
-
 `u64 arena_stats_t::reserved`
 
 The total bytes reserved from the OS.
 
 ### used
-
-used
-
-arena_stats_t
-
-arena_stats_t
-
-used
 
 `u64 arena_stats_t::used`
 

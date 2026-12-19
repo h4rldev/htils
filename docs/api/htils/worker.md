@@ -1,7 +1,5 @@
 # include/htils/worker.h File Reference
 
-include/htils/worker.h
-
 Worker tasks that run on their own threads.
 
     #include <stdatomic.h>
@@ -90,27 +88,11 @@ Worker tasks that run on their own threads.
 
 ### htils_worker_config_t
 
-htils_worker_config_t
-
-worker.h
-
-worker.h
-
-htils_worker_config_t
-
 `typedef struct htils_worker_config htils_worker_config_t`
 
 Worker options.
 
 ### htils_worker_fn_t
-
-htils_worker_fn_t
-
-worker.h
-
-worker.h
-
-htils_worker_fn_t
 
 `typedef void(* htils_worker_fn_t) (void *userdata, arena_t *scratch)`
 
@@ -149,14 +131,6 @@ Parameters
 
 ### htils_worker_t
 
-htils_worker_t
-
-worker.h
-
-worker.h
-
-htils_worker_t
-
 `typedef struct htils_worker htils_worker_t`
 
 A reusable worker slot.
@@ -164,14 +138,6 @@ A reusable worker slot.
 Caller-owned, one per concurrent task. Each slot owns one scratch arena, created lazily and cleared at the end of every task. A slot must not be respawned while still running. It runs either a single-shot `fn` or a sliced `task` (exactly one is set).
 
 ### htils_worker_task_t
-
-htils_worker_task_t
-
-worker.h
-
-worker.h
-
-htils_worker_task_t
 
 `typedef htils_worker_step_t(* htils_worker_task_t) (void *userdata, arena_t *scratch)`
 
@@ -224,22 +190,14 @@ HTILS_WORKER_CONTINUE for another slice, or HTILS_WORKER_DONE to finish.
 
 ### htils_worker_step_t
 
-htils_worker_step_t
-
-worker.h
-
-worker.h
-
-htils_worker_step_t
-
 `enum htils_worker_step_t`
 
 Result of one task slice.
 
-|  |  |
-|----|----|
-| <span class="indexterm" data-primary="HTILS_WORKER_CONTINUE" data-secondary="worker.h"></span> <span class="indexterm" data-primary="worker.h" data-secondary="HTILS_WORKER_CONTINUE"></span> <span id="_worker_8h_1aec31add21c93b8729b5529e72ece4e2da819c1822dabe5dbef15279f232d49222"></span>HTILS_WORKER_CONTINUE | Run another slice. |
-| <span class="indexterm" data-primary="HTILS_WORKER_DONE" data-secondary="worker.h"></span> <span class="indexterm" data-primary="worker.h" data-secondary="HTILS_WORKER_DONE"></span> <span id="_worker_8h_1aec31add21c93b8729b5529e72ece4e2dafbeafdb7e45fd43a2613f19eeaf8f99b"></span>HTILS_WORKER_DONE | Finished; end the task. |
+|                       |                         |
+|-----------------------|-------------------------|
+| HTILS_WORKER_CONTINUE | Run another slice.      |
+| HTILS_WORKER_DONE     | Finished; end the task. |
 
 Enumerator
 
@@ -247,27 +205,11 @@ Enumerator
 
 ### htils_worker_config_default()
 
-htils_worker_config_default
-
-worker.h
-
-worker.h
-
-htils_worker_config_default
-
 `htils_worker_config_t htils_worker_config_default (void )`
 
 Returns the default worker options (detached).
 
 ### htils_worker_join()
-
-htils_worker_join
-
-worker.h
-
-worker.h
-
-htils_worker_join
 
 `void htils_worker_join (htils_worker_t * worker)`
 
@@ -290,14 +232,6 @@ Parameters
 </div>
 
 ### htils_worker_paused()
-
-htils_worker_paused
-
-worker.h
-
-worker.h
-
-htils_worker_paused
 
 `b32 htils_worker_paused (const htils_worker_t * worker)`
 
@@ -331,14 +265,6 @@ True if the worker is paused; false when it is not, or when `worker` is `null`.
 
 ### htils_worker_request_stop()
 
-htils_worker_request_stop
-
-worker.h
-
-worker.h
-
-htils_worker_request_stop
-
 `void htils_worker_request_stop (htils_worker_t * worker)`
 
 Requests that a worker stop.
@@ -360,14 +286,6 @@ Parameters
 </div>
 
 ### htils_worker_running()
-
-htils_worker_running
-
-worker.h
-
-worker.h
-
-htils_worker_running
 
 `b32 htils_worker_running (const htils_worker_t * worker)`
 
@@ -400,14 +318,6 @@ True if the worker is running a task; false when it is not, or when `worker` is 
 </div>
 
 ### htils_worker_set_paused()
-
-htils_worker_set_paused
-
-worker.h
-
-worker.h
-
-htils_worker_set_paused
 
 `void htils_worker_set_paused (htils_worker_t * worker, b32 paused)`
 
@@ -443,14 +353,6 @@ Parameters
 </div>
 
 ### htils_worker_should_stop()
-
-htils_worker_should_stop
-
-worker.h
-
-worker.h
-
-htils_worker_should_stop
 
 `b32 htils_worker_should_stop (const htils_worker_t * worker)`
 
@@ -497,14 +399,6 @@ htils_worker_request_stop()
 </div>
 
 ### htils_worker_spawn()
-
-htils_worker_spawn
-
-worker.h
-
-worker.h
-
-htils_worker_spawn
 
 `b32 htils_worker_spawn (htils_worker_t * worker, const htils_worker_config_t * config, htils_worker_fn_t fn, void * userdata)`
 
@@ -556,14 +450,6 @@ True on success, or false when `worker` or `fn` is `null`, or the thread could n
 </div>
 
 ### htils_worker_spawn_task()
-
-htils_worker_spawn_task
-
-worker.h
-
-worker.h
-
-htils_worker_spawn_task
 
 `b32 htils_worker_spawn_task (htils_worker_t * worker, const htils_worker_config_t * config, htils_worker_task_t task, void * userdata)`
 

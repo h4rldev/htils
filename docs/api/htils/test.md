@@ -1,7 +1,5 @@
 # include/htils/test.h File Reference
 
-include/htils/test.h
-
 Minimal test framework with colored pass and fail lines.
 
     #include <stdio.h>
@@ -66,61 +64,21 @@ Minimal test framework with colored pass and fail lines.
 
 ### COLOR_CYAN
 
-COLOR_CYAN
-
-test.h
-
-test.h
-
-COLOR_CYAN
-
 `#define COLOR_CYAN "\x1b[36m"`
 
 ### COLOR_GREEN
-
-COLOR_GREEN
-
-test.h
-
-test.h
-
-COLOR_GREEN
 
 `#define COLOR_GREEN "\x1b[32m"`
 
 ### COLOR_RED
 
-COLOR_RED
-
-test.h
-
-test.h
-
-COLOR_RED
-
 `#define COLOR_RED "\x1b[31m"`
 
 ### COLOR_RESET
 
-COLOR_RESET
-
-test.h
-
-test.h
-
-COLOR_RESET
-
 `#define COLOR_RESET "\x1b[0m"`
 
 ### HTILS_TEST
-
-HTILS_TEST
-
-test.h
-
-test.h
-
-HTILS_TEST
 
 `#define HTILS_TEST( name)`
 
@@ -138,14 +96,6 @@ Expands to a `static` function `htils_test_<name>` taking an arena and returning
 
 ### HTILS_TEST_ASSERT
 
-HTILS_TEST_ASSERT
-
-test.h
-
-test.h
-
-HTILS_TEST_ASSERT
-
 `#define HTILS_TEST_ASSERT( cond, msg)`
 
 <div data-wrapper="1" role="strong">
@@ -162,14 +112,6 @@ Value:
 Fails the test with `msg` when `cond` is false.
 
 ### HTILS_TEST_ASSERT_EQ
-
-HTILS_TEST_ASSERT_EQ
-
-test.h
-
-test.h
-
-HTILS_TEST_ASSERT_EQ
 
 `#define HTILS_TEST_ASSERT_EQ( actual, expected)`
 
@@ -211,14 +153,6 @@ HTILS_TEST_ASSERT_EQ_MSG()
 </div>
 
 ### HTILS_TEST_ASSERT_EQ_MSG
-
-HTILS_TEST_ASSERT_EQ_MSG
-
-test.h
-
-test.h
-
-HTILS_TEST_ASSERT_EQ_MSG
 
 `#define HTILS_TEST_ASSERT_EQ_MSG( actual, expected, msg)`
 
@@ -269,14 +203,6 @@ Parameters
 
 ### HTILS_TEST_FMT
 
-HTILS_TEST_FMT
-
-test.h
-
-test.h
-
-HTILS_TEST_FMT
-
 `#define HTILS_TEST_FMT( value)`
 
 <div data-wrapper="1" role="strong">
@@ -305,27 +231,11 @@ Value:
 
 ### HTILS_TEST_PASS
 
-HTILS_TEST_PASS
-
-test.h
-
-test.h
-
-HTILS_TEST_PASS
-
 `#define HTILS_TEST_PASS null`
 
 Return value for a passing test.
 
 ### HTILS_TEST_RESULT
-
-HTILS_TEST_RESULT
-
-test.h
-
-test.h
-
-HTILS_TEST_RESULT
 
 `#define HTILS_TEST_RESULT( )`
 
@@ -356,14 +266,6 @@ Handles the test results.
 Prints the totals and returns 0 when every test passed, or 1 when any failed.
 
 ### HTILS_TEST_RUN
-
-HTILS_TEST_RUN
-
-test.h
-
-test.h
-
-HTILS_TEST_RUN
 
 `#define HTILS_TEST_RUN( name)`
 
@@ -400,14 +302,6 @@ Runs `name` in a fresh temporary arena, printing PASS, FAIL, or SKIPPED. Expects
 
 ### HTILS_TEST_SKIP
 
-HTILS_TEST_SKIP
-
-test.h
-
-test.h
-
-HTILS_TEST_SKIP
-
 `#define HTILS_TEST_SKIP "@"`
 
 Return value for a skipped test.
@@ -415,14 +309,6 @@ Return value for a skipped test.
 ## Function Documentation
 
 ### htils_test_fail()
-
-htils_test_fail
-
-test.h
-
-test.h
-
-htils_test_fail
 
 `const cstr * htils_test_fail (const cstr * file, i32 line, const cstr * msg)[inline], [static]`
 

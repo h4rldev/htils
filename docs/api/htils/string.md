@@ -1,7 +1,5 @@
 # include/htils/string.h File Reference
 
-include/htils/string.h
-
 Arena-owned strings with slicing and manipulation helpers.
 
     #include <htils/arena.h>
@@ -133,14 +131,6 @@ Arena-owned strings with slicing and manipulation helpers.
 
 ### HTILS_STR
 
-HTILS_STR
-
-string.h
-
-string.h
-
-HTILS_STR
-
 `#define HTILS_STR( base)`
 
 <div data-wrapper="1" role="strong">
@@ -153,27 +143,11 @@ Value:
 
 ### print_string
 
-print_string
-
-string.h
-
-string.h
-
-print_string
-
 `#define print_string ".*s"`
 
 Helper macro for printing strings.
 
 ### print_string_arg
-
-print_string_arg
-
-string.h
-
-string.h
-
-print_string_arg
 
 `#define print_string_arg( string)`
 
@@ -191,27 +165,11 @@ Helper macro that works with print_string.
 
 ### string
 
-string
-
-string.h
-
-string.h
-
-string
-
 `typedef struct _string string`
 
 A string.
 
 ### string_slice
-
-string_slice
-
-string.h
-
-string.h
-
-string_slice
 
 `typedef string string_slice`
 
@@ -222,14 +180,6 @@ Shares string's layout (a `base` and `len`) but is not owned by an arena; use it
 ## Function Documentation
 
 ### string_concat()
-
-string_concat
-
-string.h
-
-string.h
-
-string_concat
 
 `u64 string_concat (arena_t * arena, string * dest, const string * src)`
 
@@ -292,14 +242,6 @@ string, arena, arena_alloc()
 </div>
 
 ### string_concatb()
-
-string_concatb
-
-string.h
-
-string.h
-
-string_concatb
 
 `u64 string_concatb (arena_t * arena, string * dest, const string * src, const u64 len)`
 
@@ -366,14 +308,6 @@ string, arena, arena_alloc()
 
 ### string_concatf()
 
-string_concatf
-
-string.h
-
-string.h
-
-string_concatf
-
 `u64 string_concatf (arena_t * arena, string * dest, const cstr * fmt, ...)`
 
 Concatenates a formatted cstr to a string.
@@ -437,14 +371,6 @@ string, arena, arena_alloc()
 
 ### string_dup()
 
-string_dup
-
-string.h
-
-string.h
-
-string_dup
-
 `string * string_dup (arena_t * arena, const string * from)`
 
 Duplicates `from` to a new string.
@@ -505,14 +431,6 @@ string_new()
 </div>
 
 ### string_dup_to_cstr()
-
-string_dup_to_cstr
-
-string.h
-
-string.h
-
-string_dup_to_cstr
 
 `cstr * string_dup_to_cstr (arena_t * arena, const string * from)`
 
@@ -578,14 +496,6 @@ string_to_cstr(), string_dup()
 
 ### string_find_sstr()
 
-string_find_sstr
-
-string.h
-
-string.h
-
-string_find_sstr
-
 `i64 string_find_sstr (string * haystack, string * needle)`
 
 Finds the first occurrence of a string in another string.
@@ -634,14 +544,6 @@ The index of the first occurrence of `needle`, or -1 if it is not found.
 </div>
 
 ### string_findc()
-
-string_findc
-
-string.h
-
-string.h
-
-string_findc
 
 `i64 string_findc (string * haystack, u8 needle)`
 
@@ -693,14 +595,6 @@ The index of the first occurrence of `needle`, or -1 if it is not found.
 </div>
 
 ### string_from_cstr()
-
-string_from_cstr
-
-string.h
-
-string.h
-
-string_from_cstr
 
 `string * string_from_cstr (arena_t * arena, const cstr * base)`
 
@@ -762,14 +656,6 @@ string_new(), strlen().
 </div>
 
 ### string_join()
-
-string_join
-
-string.h
-
-string.h
-
-string_join
 
 `string * string_join (arena_t * arena, string ** parts, const string * sep)`
 
@@ -835,14 +721,6 @@ string_split(), string_concat()
 
 ### string_new()
 
-string_new
-
-string.h
-
-string.h
-
-string_new
-
 `string * string_new (arena_t * arena, const u64 len)`
 
 Creates a new string.
@@ -906,14 +784,6 @@ arena_alloc()
 </div>
 
 ### string_replace()
-
-string_replace
-
-string.h
-
-string.h
-
-string_replace
 
 `u64 string_replace (arena_t * arena, string * str, const string * from, const string * to)`
 
@@ -981,14 +851,6 @@ string_concat(), string_find_sstr()
 
 ### string_slice_from_cstr()
 
-string_slice_from_cstr
-
-string.h
-
-string.h
-
-string_slice_from_cstr
-
 `string_slice string_slice_from_cstr (u8 * base, u64 len)`
 
 Creates a string_slice from a C-string.
@@ -1038,14 +900,6 @@ A string_slice.
 
 ### string_slice_from_string()
 
-string_slice_from_string
-
-string.h
-
-string.h
-
-string_slice_from_string
-
 `string_slice string_slice_from_string (string * str)`
 
 Creates a string_slice from a string.
@@ -1091,14 +945,6 @@ A string_slice.
 </div>
 
 ### string_split()
-
-string_split
-
-string.h
-
-string.h
-
-string_split
 
 `u64 string_split (string * src, u8 delim, string *** darray, arena_t * arena)`
 
@@ -1152,14 +998,6 @@ The number of string stored in `darray`.
 </div>
 
 ### string_to_cstr()
-
-string_to_cstr
-
-string.h
-
-string.h
-
-string_to_cstr
 
 `cstr * string_to_cstr (const string * str)`
 
@@ -1224,14 +1062,6 @@ string, cstr, string_dup_to_cstr()
 
 ### string_to_lower()
 
-string_to_lower
-
-string.h
-
-string.h
-
-string_to_lower
-
 `void string_to_lower (string * str)`
 
 Converts the ASCII letters of a string to lower case.
@@ -1277,14 +1107,6 @@ string_to_upper()
 </div>
 
 ### string_to_upper()
-
-string_to_upper
-
-string.h
-
-string.h
-
-string_to_upper
 
 `void string_to_upper (string * str)`
 
@@ -1332,14 +1154,6 @@ string_to_lower()
 
 ### string_trim()
 
-string_trim
-
-string.h
-
-string.h
-
-string_trim
-
 `void string_trim (string * str)`
 
 Trims whitespace from the start and end of a string.
@@ -1375,14 +1189,6 @@ Parameters
 </div>
 
 ### string_trim_left()
-
-string_trim_left
-
-string.h
-
-string.h
-
-string_trim_left
 
 `void string_trim_left (string * str)`
 
@@ -1420,14 +1226,6 @@ Parameters
 
 ### string_trim_right()
 
-string_trim_right
-
-string.h
-
-string.h
-
-string_trim_right
-
 `void string_trim_right (string * str)`
 
 Trims whitespace from the end of a string.
@@ -1463,14 +1261,6 @@ Parameters
 </div>
 
 ### stringcmp()
-
-stringcmp
-
-string.h
-
-string.h
-
-stringcmp
 
 `b32 stringcmp (const string * first, const string * second)`
 
@@ -1533,14 +1323,6 @@ string, memcmp()
 
 ### stringcmpb()
 
-stringcmpb
-
-string.h
-
-string.h
-
-stringcmpb
-
 `b32 stringcmpb (const string * first, const string * second, const u64 len)`
 
 Compares `len` bytes of each string.
@@ -1592,14 +1374,6 @@ True if the bytes are equal, false if they are not.
 </div>
 
 ### stringcmpl()
-
-stringcmpl
-
-string.h
-
-string.h
-
-stringcmpl
 
 `i32 stringcmpl (const string * first, const string * second)`
 

@@ -1,7 +1,5 @@
 # htils_thread Struct Reference
 
-htils_thread
-
 A thread.
 
 `#include <thread.h>`
@@ -24,41 +22,17 @@ The struct is caller-owned and must stay valid until the thread finishes, becaus
 
 ### arg
 
-arg
-
-htils_thread
-
-htils_thread
-
-arg
-
 `void* htils_thread::arg`
 
 The argument passed to `fn`.
 
 ### fn
 
-fn
-
-htils_thread
-
-htils_thread
-
-fn
-
 `htils_thread_fn_t htils_thread::fn`
 
 The function to run on the thread.
 
 ### handle
-
-handle
-
-htils_thread
-
-htils_thread
-
-handle
 
 `pthread_t htils_thread::handle`
 

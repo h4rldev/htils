@@ -1,7 +1,5 @@
 # include/htils/sort.h File Reference
 
-include/htils/sort.h
-
 In-place sorting of contiguous arrays, unstable or stable.
 
     #include <htils/arena.h>
@@ -54,14 +52,6 @@ In-place sorting of contiguous arrays, unstable or stable.
 ## Macro Definition Documentation
 
 ### da_sort
-
-da_sort
-
-sort.h
-
-sort.h
-
-da_sort
 
 `#define da_sort( darray, cmp)`
 
@@ -117,14 +107,6 @@ sort_unstable(), da_sort_stable()
 </div>
 
 ### da_sort_stable
-
-da_sort_stable
-
-sort.h
-
-sort.h
-
-da_sort_stable
 
 `#define da_sort_stable( arena, darray, cmp)`
 
@@ -182,14 +164,6 @@ sort_stable(), da_sort()
 
 ### string_darray_sort
 
-string_darray_sort
-
-sort.h
-
-sort.h
-
-string_darray_sort
-
 `#define string_darray_sort( darray)`
 
 <div data-wrapper="1" role="strong">
@@ -231,14 +205,6 @@ stringcmpl(), string_darray_sort_stable()
 </div>
 
 ### string_darray_sort_stable
-
-string_darray_sort_stable
-
-sort.h
-
-sort.h
-
-string_darray_sort_stable
 
 `#define string_darray_sort_stable( arena, darray)`
 
@@ -285,14 +251,6 @@ stringcmpl(), string_darray_sort()
 
 ### sort_cmp_t
 
-sort_cmp_t
-
-sort.h
-
-sort.h
-
-sort_cmp_t
-
 `typedef i32(* sort_cmp_t) (const void *a, const void *b)`
 
 A comparison function for sorting.
@@ -314,14 +272,6 @@ sort_unstable(), sort_stable()
 ## Function Documentation
 
 ### sort_stable()
-
-sort_stable
-
-sort.h
-
-sort.h
-
-sort_stable
 
 `void sort_stable (arena_t * arena, void * base, u64 len, u64 elem_size, sort_cmp_t cmp)`
 
@@ -384,14 +334,6 @@ sort_unstable(), da_sort_stable()
 
 ### sort_unstable()
 
-sort_unstable
-
-sort.h
-
-sort.h
-
-sort_unstable
-
 `void sort_unstable (void * base, u64 len, u64 elem_size, sort_cmp_t cmp)`
 
 Sorts an array in place, without preserving the order of equal elements.
@@ -447,14 +389,6 @@ sort_stable(), da_sort()
 </div>
 
 ### string\_\_cmp_ptr()
-
-string\_\_cmp_ptr
-
-sort.h
-
-sort.h
-
-string\_\_cmp_ptr
 
 `i32 string__cmp_ptr (const void * a, const void * b)[inline], [static]`
 

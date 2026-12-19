@@ -1,7 +1,5 @@
 # string_builder Struct Reference
 
-string_builder
-
 A growable buffer for building a string out of parts.
 
 `#include <string_builder.h>`
@@ -29,41 +27,17 @@ The buffer belongs to the arena and is never freed, and a growth abandons the ol
 
 ### arena
 
-arena
-
-string_builder
-
-string_builder
-
-arena
-
 `arena_t* string_builder::arena`
 
 The arena the builder allocates from.
 
 ### cap
 
-cap
-
-string_builder
-
-string_builder
-
-cap
-
 `u64 string_builder::cap`
 
 The number of content bytes `str->base` can hold.
 
 ### str
-
-str
-
-string_builder
-
-string_builder
-
-str
 
 `string* string_builder::str`
 

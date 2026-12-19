@@ -1,7 +1,5 @@
 # include/htils/path.h File Reference
 
-include/htils/path.h
-
 Path, directory, and file-system helpers.
 
     #include <htils/arena.h>
@@ -74,14 +72,6 @@ Path, directory, and file-system helpers.
 
 ### dir_entry_t
 
-dir_entry_t
-
-path.h
-
-path.h
-
-dir_entry_t
-
 `typedef struct dir_entry dir_entry_t`
 
 One entry returned by list_dir().
@@ -91,14 +81,6 @@ The name has no path prefix, and a separate flag carries the type, so a caller d
 ## Function Documentation
 
 ### does_path_exist()
-
-does_path_exist
-
-path.h
-
-path.h
-
-does_path_exist
 
 `b32 does_path_exist (const string * path)`
 
@@ -162,14 +144,6 @@ stat(), GetFileAttributes().
 
 ### list_dir()
 
-list_dir
-
-path.h
-
-path.h
-
-list_dir
-
 `dir_entry_t * list_dir (arena_t * arena, const string * path)`
 
 Lists the entries of the directory at `path`.
@@ -231,14 +205,6 @@ path_join(), path_normalize(), da_len().
 </div>
 
 ### make_dir()
-
-make_dir
-
-path.h
-
-path.h
-
-make_dir
 
 `b32 make_dir (const string * path)`
 
@@ -302,14 +268,6 @@ mkdir(), CreateDirectory().
 
 ### path_basename()
 
-path_basename
-
-path.h
-
-path.h
-
-path_basename
-
 `string * path_basename (arena_t * arena, const string * path)`
 
 Gets the final component of `path:` the file name, or the last directory.
@@ -356,14 +314,6 @@ The basename of the path, or `null` if it has no final component.
 </div>
 
 ### path_canonical()
-
-path_canonical
-
-path.h
-
-path.h
-
-path_canonical
 
 `string * path_canonical (arena_t * arena, const string * path)`
 
@@ -424,14 +374,6 @@ realpath(), arena_alloc().
 
 ### path_dirname()
 
-path_dirname
-
-path.h
-
-path.h
-
-path_dirname
-
 `string * path_dirname (arena_t * arena, const string * path)`
 
 Gets the dirname of `path`.
@@ -490,14 +432,6 @@ arena_alloc().
 </div>
 
 ### path_extension()
-
-path_extension
-
-path.h
-
-path.h
-
-path_extension
 
 `string * path_extension (arena_t * arena, const string * path)`
 
@@ -558,14 +492,6 @@ arena_alloc().
 
 ### path_join()
 
-path_join
-
-path.h
-
-path.h
-
-path_join
-
 `string * path_join (arena_t * arena, const string * first, const string * second)`
 
 Joins `first` and `second`.
@@ -613,14 +539,6 @@ The joined path.
 </div>
 
 ### path_normalize()
-
-path_normalize
-
-path.h
-
-path.h
-
-path_normalize
 
 `string * path_normalize (arena_t * arena, const string * path)`
 
@@ -686,14 +604,6 @@ path_canonical(), path_join().
 
 ### path_remove()
 
-path_remove
-
-path.h
-
-path.h
-
-path_remove
-
 `b32 path_remove (const string * path)`
 
 Removes a file or directory at `path`.
@@ -758,14 +668,6 @@ remove(), DeleteFileA().
 </div>
 
 ### path_stem()
-
-path_stem
-
-path.h
-
-path.h
-
-path_stem
 
 `string * path_stem (arena_t * arena, const string * path)`
 

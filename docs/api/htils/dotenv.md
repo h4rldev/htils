@@ -1,7 +1,5 @@
 # include/htils/dotenv.h File Reference
 
-include/htils/dotenv.h
-
 `.env` file parsing into the process environment.
 
     #include <htils/arena.h>
@@ -21,14 +19,6 @@ include/htils/dotenv.h
 ## Function Documentation
 
 ### htils_dotenv_load()
-
-htils_dotenv_load
-
-dotenv.h
-
-dotenv.h
-
-htils_dotenv_load
 
 `i32 htils_dotenv_load (arena_t * arena, const string * path)`
 

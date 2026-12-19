@@ -1,7 +1,5 @@
 # quat Struct Reference
 
-quat
-
 A rotation quaternion of `f32`.
 
 `#include <math.h>`
@@ -38,27 +36,11 @@ quat_axis_angle(), quat_to_mat4()
 
 ### w
 
-w
-
-quat
-
-quat
-
-w
-
 `f32 quat::w`
 
 The scalar part.
 
 ### x
-
-x
-
-quat
-
-quat
-
-x
 
 `f32 quat::x`
 
@@ -66,27 +48,11 @@ The x component of the vector part.
 
 ### y
 
-y
-
-quat
-
-quat
-
-y
-
 `f32 quat::y`
 
 The y component of the vector part.
 
 ### z
-
-z
-
-quat
-
-quat
-
-z
 
 `f32 quat::z`
 

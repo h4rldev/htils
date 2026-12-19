@@ -1,7 +1,5 @@
 # mat4 Struct Reference
 
-mat4
-
 A 4x4 matrix of `f32` in column-major order.
 
 `#include <math.h>`
@@ -31,14 +29,6 @@ mat4_identity(), mat4_mul()
 ## Field Documentation
 
 ### m
-
-m
-
-mat4
-
-mat4
-
-m
 
 `f32 mat4::m[16]`
 

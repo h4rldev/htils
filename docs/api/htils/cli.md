@@ -1,7 +1,5 @@
 # include/htils/cli.h File Reference
 
-include/htils/cli.h
-
 Command-line option parser with generated long and short forms.
 
     #include <htils/arena.h>
@@ -51,27 +49,11 @@ Command-line option parser with generated long and short forms.
 
 ### htils_cli_option_t
 
-htils_cli_option_t
-
-cli.h
-
-cli.h
-
-htils_cli_option_t
-
 `typedef struct cli_option htils_cli_option_t`
 
 A cli option.
 
 ### htils_cli_t
-
-htils_cli_t
-
-cli.h
-
-cli.h
-
-htils_cli_t
 
 `typedef struct cli htils_cli_t`
 
@@ -80,14 +62,6 @@ The cli state used during parsing.
 ## Function Documentation
 
 ### cli_add()
-
-cli_add
-
-cli.h
-
-cli.h
-
-cli_add
 
 `void cli_add (htils_cli_t * cli, const string * name, const string * desc, b32 requires_arg)`
 
@@ -125,14 +99,6 @@ Parameters
 </div>
 
 ### cli_new()
-
-cli_new
-
-cli.h
-
-cli.h
-
-cli_new
 
 `htils_cli_t * cli_new (arena_t * arena, i64 argc, cstr ** argv, const string * name, const string * desc)`
 
@@ -185,14 +151,6 @@ A new htils_cli_t struct.
 </div>
 
 ### parse_cli()
-
-parse_cli
-
-cli.h
-
-cli.h
-
-parse_cli
 
 `i16 parse_cli (htils_cli_t * cli)`
 

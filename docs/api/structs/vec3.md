@@ -1,7 +1,5 @@
 # vec3 Struct Reference
 
-vec3
-
 A three component vector of `f32`.
 
 `#include <math.h>`
@@ -36,41 +34,17 @@ vec2, vec4
 
 ### x
 
-x
-
-vec3
-
-vec3
-
-x
-
 `f32 vec3::x`
 
 The x component.
 
 ### y
 
-y
-
-vec3
-
-vec3
-
-y
-
 `f32 vec3::y`
 
 The y component.
 
 ### z
-
-z
-
-vec3
-
-vec3
-
-z
 
 `f32 vec3::z`
 

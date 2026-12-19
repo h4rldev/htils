@@ -1,9 +1,5 @@
 # htils
 
-htils
-
-<span id="_index_1md_doxy__mainpage"></span>
-
 A set of small utilities for C, primarily targeting Linux. This page is the API overview; each header under `include/htils` carries the full documentation, and the project README covers building.
 
 ## Arena allocator (htils/arena.h)

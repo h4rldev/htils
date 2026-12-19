@@ -1,7 +1,5 @@
 # include/htils/darray.h File Reference
 
-include/htils/darray.h
-
 Type-agnostic dynamic arrays backed by the arena.
 
     #include <htils/arena.h>
@@ -86,14 +84,6 @@ Type-agnostic dynamic arrays backed by the arena.
 
 ### da\_\_grow
 
-da\_\_grow
-
-darray.h
-
-darray.h
-
-da\_\_grow
-
 `#define da__grow( arena, darray)`
 
 <div data-wrapper="1" role="strong">
@@ -168,14 +158,6 @@ arena_alloc().
 
 ### da_append
 
-da_append
-
-darray.h
-
-darray.h
-
-da_append
-
 `#define da_append( arena, darray, item)`
 
 <div data-wrapper="1" role="strong">
@@ -238,14 +220,6 @@ da\_\_grow(), arena_alloc().
 
 ### da_cap
 
-da_cap
-
-darray.h
-
-darray.h
-
-da_cap
-
 `#define da_cap( darray)`
 
 <div data-wrapper="1" role="strong">
@@ -259,14 +233,6 @@ Value:
 Gets the capacity of a dynamic array.
 
 ### da_clear
-
-da_clear
-
-darray.h
-
-darray.h
-
-da_clear
 
 `#define da_clear( darray)`
 
@@ -300,14 +266,6 @@ Parameters
 </div>
 
 ### da_find
-
-da_find
-
-darray.h
-
-darray.h
-
-da_find
 
 `#define da_find( darray, key, eq)`
 
@@ -365,27 +323,11 @@ da_len(), da_eq_t.
 
 ### DA_HEADER_SIZE
 
-DA_HEADER_SIZE
-
-darray.h
-
-darray.h
-
-DA_HEADER_SIZE
-
 `#define DA_HEADER_SIZE ((sizeof(da_header_t) + HTILS_ALIGNMENT - 1) & (~(HTILS_ALIGNMENT - 1)))`
 
 The size of the header of a dynamic array.
 
 ### da_insert
-
-da_insert
-
-darray.h
-
-darray.h
-
-da_insert
 
 `#define da_insert( arena, darray, idx, item)`
 
@@ -467,14 +409,6 @@ da_append(), da_remove_at().
 
 ### da_last
 
-da_last
-
-darray.h
-
-darray.h
-
-da_last
-
 `#define da_last( darray)`
 
 <div data-wrapper="1" role="strong">
@@ -517,14 +451,6 @@ Parameters
 
 ### da_len
 
-da_len
-
-darray.h
-
-darray.h
-
-da_len
-
 `#define da_len( darray)`
 
 <div data-wrapper="1" role="strong">
@@ -538,14 +464,6 @@ Value:
 Gets the length of a dynamic array.
 
 ### da_new
-
-da_new
-
-darray.h
-
-darray.h
-
-da_new
 
 `#define da_new( arena, darray, initial_capacity)`
 
@@ -617,14 +535,6 @@ arena_alloc().
 
 ### da_pop
 
-da_pop
-
-darray.h
-
-darray.h
-
-da_pop
-
 `#define da_pop( darray)`
 
 <div data-wrapper="1" role="strong">
@@ -657,14 +567,6 @@ Parameters
 </div>
 
 ### da_remove_at
-
-da_remove_at
-
-darray.h
-
-darray.h
-
-da_remove_at
 
 `#define da_remove_at( darray, idx)`
 
@@ -735,14 +637,6 @@ da_insert(), da_pop().
 
 ### da_eq_t
 
-da_eq_t
-
-darray.h
-
-darray.h
-
-da_eq_t
-
 `typedef b32(* da_eq_t) (const void *element, const void *key)`
 
 Compares a dynamic array element with a search key.
@@ -788,14 +682,6 @@ Returns
 
 ### da_header_t
 
-da_header_t
-
-darray.h
-
-darray.h
-
-da_header_t
-
 `typedef struct da_header da_header_t`
 
 The header of a dynamic array.
@@ -803,14 +689,6 @@ The header of a dynamic array.
 ## Function Documentation
 
 ### da\_\_find()
-
-da\_\_find
-
-darray.h
-
-darray.h
-
-da\_\_find
 
 `i64 da__find (const void * darray, u64 len, u64 elem_size, const void * key, da_eq_t eq)[inline], [static]`
 
@@ -873,14 +751,6 @@ da_find().
 </div>
 
 ### da\_\_hdr()
-
-da\_\_hdr
-
-darray.h
-
-darray.h
-
-da\_\_hdr
 
 `da_header_t * da__hdr (void * da)[inline], [static]`
 

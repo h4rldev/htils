@@ -1,7 +1,5 @@
 # include/htils/math.h File Reference
 
-include/htils/math.h
-
 Single-precision vectors, quaternions, and 4x4 matrices.
 
     #include <htils/basictypes.h>
@@ -212,14 +210,6 @@ Single-precision vectors, quaternions, and 4x4 matrices.
 
 ### htils_max
 
-htils_max
-
-math.h
-
-math.h
-
-htils_max
-
 `#define htils_max( a, b)`
 
 <div data-wrapper="1" role="strong">
@@ -274,14 +264,6 @@ htils_min
 </div>
 
 ### htils_min
-
-htils_min
-
-math.h
-
-math.h
-
-htils_min
 
 `#define htils_min( a, b)`
 
@@ -340,14 +322,6 @@ htils_max
 
 ### f32_clamp()
 
-f32_clamp
-
-math.h
-
-math.h
-
-f32_clamp
-
 `f32 f32_clamp (f32 value, f32 low, f32 high)`
 
 Clamps a value into an inclusive range.
@@ -383,14 +357,6 @@ Returns
 </div>
 
 ### f32_degrees()
-
-f32_degrees
-
-math.h
-
-math.h
-
-f32_degrees
 
 `f32 f32_degrees (f32 radians)`
 
@@ -435,14 +401,6 @@ f32_radians()
 </div>
 
 ### f32_lerp()
-
-f32_lerp
-
-math.h
-
-math.h
-
-f32_lerp
 
 `f32 f32_lerp (f32 from, f32 to, f32 t)`
 
@@ -492,14 +450,6 @@ f32_clamp()
 
 ### f32_radians()
 
-f32_radians
-
-math.h
-
-math.h
-
-f32_radians
-
 `f32 f32_radians (f32 degrees)`
 
 Converts degrees to radians.
@@ -544,14 +494,6 @@ f32_degrees()
 
 ### mat4_identity()
 
-mat4_identity
-
-math.h
-
-math.h
-
-mat4_identity
-
 `mat4 mat4_identity (void )`
 
 Returns the identity 4x4 matrix.
@@ -569,14 +511,6 @@ The identity matrix.
 </div>
 
 ### mat4_inverse()
-
-mat4_inverse
-
-math.h
-
-math.h
-
-mat4_inverse
 
 `mat4 mat4_inverse (mat4 in)`
 
@@ -615,14 +549,6 @@ The inverse, or the identity when `in` is singular.
 
 ### mat4_look_at()
 
-mat4_look_at
-
-math.h
-
-math.h
-
-mat4_look_at
-
 `mat4 mat4_look_at (vec3 eye, vec3 target, vec3 up)`
 
 Builds a right-handed view matrix.
@@ -659,14 +585,6 @@ The view matrix.
 
 ### mat4_mul()
 
-mat4_mul
-
-math.h
-
-math.h
-
-mat4_mul
-
 `mat4 mat4_mul (mat4 a, mat4 b)`
 
 Multiplies two 4x4 matrices.
@@ -701,14 +619,6 @@ The product.
 </div>
 
 ### mat4_mul_point()
-
-mat4_mul_point
-
-math.h
-
-math.h
-
-mat4_mul_point
 
 `vec3 mat4_mul_point (mat4 m, vec3 point)`
 
@@ -760,14 +670,6 @@ mat4_mul_vec4()
 
 ### mat4_mul_vec4()
 
-mat4_mul_vec4
-
-math.h
-
-math.h
-
-mat4_mul_vec4
-
 `vec4 mat4_mul_vec4 (mat4 m, vec4 v)`
 
 Multiplies a matrix by a 4D vector.
@@ -815,14 +717,6 @@ mat4_mul_point()
 
 ### mat4_ortho()
 
-mat4_ortho
-
-math.h
-
-math.h
-
-mat4_ortho
-
 `mat4 mat4_ortho (f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far)`
 
 Builds an orthographic projection.
@@ -862,14 +756,6 @@ The projection matrix.
 
 ### mat4_perspective()
 
-mat4_perspective
-
-math.h
-
-math.h
-
-mat4_perspective
-
 `mat4 mat4_perspective (f32 fov_y, f32 aspect, f32 near, f32 far)`
 
 Builds a right-handed perspective projection.
@@ -906,14 +792,6 @@ The projection matrix.
 </div>
 
 ### mat4_rotate()
-
-mat4_rotate
-
-math.h
-
-math.h
-
-mat4_rotate
 
 `mat4 mat4_rotate (f32 radians, vec3 axis)`
 
@@ -962,14 +840,6 @@ quat_axis_angle()
 
 ### mat4_scale()
 
-mat4_scale
-
-math.h
-
-math.h
-
-mat4_scale
-
 `mat4 mat4_scale (vec3 scale)`
 
 Builds a scale matrix.
@@ -1001,14 +871,6 @@ The scale matrix.
 </div>
 
 ### mat4_translate()
-
-mat4_translate
-
-math.h
-
-math.h
-
-mat4_translate
 
 `mat4 mat4_translate (vec3 offset)`
 
@@ -1042,14 +904,6 @@ The translation matrix.
 
 ### mat4_transpose()
 
-mat4_transpose
-
-math.h
-
-math.h
-
-mat4_transpose
-
 `mat4 mat4_transpose (mat4 m)`
 
 Builds a transposed copy of a matrix.
@@ -1081,14 +935,6 @@ The transpose.
 </div>
 
 ### quat_axis_angle()
-
-quat_axis_angle
-
-math.h
-
-math.h
-
-quat_axis_angle
 
 `quat quat_axis_angle (f32 radians, vec3 axis)`
 
@@ -1137,14 +983,6 @@ quat_normalize(), quat_to_mat4()
 
 ### quat_identity()
 
-quat_identity
-
-math.h
-
-math.h
-
-quat_identity
-
 `quat quat_identity (void )`
 
 Returns the identity quaternion.
@@ -1164,14 +1002,6 @@ The identity quaternion.
 </div>
 
 ### quat_mul()
-
-quat_mul
-
-math.h
-
-math.h
-
-quat_mul
 
 `quat quat_mul (quat a, quat b)`
 
@@ -1208,14 +1038,6 @@ The composed rotation.
 
 ### quat_normalize()
 
-quat_normalize
-
-math.h
-
-math.h
-
-quat_normalize
-
 `quat quat_normalize (quat q)`
 
 Normalizes a quaternion to unit length.
@@ -1250,14 +1072,6 @@ The unit quaternion, or the identity when `q` has zero length.
 </div>
 
 ### quat_rotate_vec3()
-
-quat_rotate_vec3
-
-math.h
-
-math.h
-
-quat_rotate_vec3
 
 `vec3 quat_rotate_vec3 (quat q, vec3 v)`
 
@@ -1306,14 +1120,6 @@ quat_axis_angle(), quat_normalize()
 
 ### quat_to_mat4()
 
-quat_to_mat4
-
-math.h
-
-math.h
-
-quat_to_mat4
-
 `mat4 quat_to_mat4 (quat q)`
 
 Converts a unit quaternion to a rotation matrix.
@@ -1360,14 +1166,6 @@ quat_rotate_vec3(), mat4_rotate()
 
 ### vec2_add()
 
-vec2_add
-
-math.h
-
-math.h
-
-vec2_add
-
 `vec2 vec2_add (vec2 a, vec2 b)`
 
 Adds two 2D vectors.
@@ -1401,14 +1199,6 @@ The component-wise sum.
 
 ### vec2_dot()
 
-vec2_dot
-
-math.h
-
-math.h
-
-vec2_dot
-
 `f32 vec2_dot (vec2 a, vec2 b)`
 
 Computes the dot product of two 2D vectors.
@@ -1441,14 +1231,6 @@ The dot product.
 </div>
 
 ### vec2_length()
-
-vec2_length
-
-math.h
-
-math.h
-
-vec2_length
 
 `f32 vec2_length (vec2 v)`
 
@@ -1495,14 +1277,6 @@ vec2_normalize()
 </div>
 
 ### vec2_normalize()
-
-vec2_normalize
-
-math.h
-
-math.h
-
-vec2_normalize
 
 `vec2 vec2_normalize (vec2 v)`
 
@@ -1551,14 +1325,6 @@ vec2_length()
 
 ### vec2_scale()
 
-vec2_scale
-
-math.h
-
-math.h
-
-vec2_scale
-
 `vec2 vec2_scale (vec2 v, f32 scalar)`
 
 Scales a 2D vector.
@@ -1591,14 +1357,6 @@ The scaled vector.
 </div>
 
 ### vec2_sub()
-
-vec2_sub
-
-math.h
-
-math.h
-
-vec2_sub
 
 `vec2 vec2_sub (vec2 a, vec2 b)`
 
@@ -1633,14 +1391,6 @@ The component-wise difference.
 
 ### vec3_add()
 
-vec3_add
-
-math.h
-
-math.h
-
-vec3_add
-
 `vec3 vec3_add (vec3 a, vec3 b)`
 
 Adds two 3D vectors.
@@ -1673,14 +1423,6 @@ The component-wise sum.
 </div>
 
 ### vec3_cross()
-
-vec3_cross
-
-math.h
-
-math.h
-
-vec3_cross
 
 `vec3 vec3_cross (vec3 a, vec3 b)`
 
@@ -1717,14 +1459,6 @@ The cross product.
 
 ### vec3_dot()
 
-vec3_dot
-
-math.h
-
-math.h
-
-vec3_dot
-
 `f32 vec3_dot (vec3 a, vec3 b)`
 
 Computes the dot product of two 3D vectors.
@@ -1757,14 +1491,6 @@ The dot product.
 </div>
 
 ### vec3_length()
-
-vec3_length
-
-math.h
-
-math.h
-
-vec3_length
 
 `f32 vec3_length (vec3 v)`
 
@@ -1811,14 +1537,6 @@ vec3_normalize()
 </div>
 
 ### vec3_normalize()
-
-vec3_normalize
-
-math.h
-
-math.h
-
-vec3_normalize
 
 `vec3 vec3_normalize (vec3 v)`
 
@@ -1867,14 +1585,6 @@ vec3_length()
 
 ### vec3_scale()
 
-vec3_scale
-
-math.h
-
-math.h
-
-vec3_scale
-
 `vec3 vec3_scale (vec3 v, f32 scalar)`
 
 Scales a 3D vector.
@@ -1907,14 +1617,6 @@ The scaled vector.
 </div>
 
 ### vec3_sub()
-
-vec3_sub
-
-math.h
-
-math.h
-
-vec3_sub
 
 `vec3 vec3_sub (vec3 a, vec3 b)`
 
@@ -1949,14 +1651,6 @@ The component-wise difference.
 
 ### vec4_add()
 
-vec4_add
-
-math.h
-
-math.h
-
-vec4_add
-
 `vec4 vec4_add (vec4 a, vec4 b)`
 
 Adds two 4D vectors.
@@ -1990,14 +1684,6 @@ The component-wise sum.
 
 ### vec4_dot()
 
-vec4_dot
-
-math.h
-
-math.h
-
-vec4_dot
-
 `f32 vec4_dot (vec4 a, vec4 b)`
 
 Computes the dot product of two 4D vectors.
@@ -2030,14 +1716,6 @@ The dot product.
 </div>
 
 ### vec4_length()
-
-vec4_length
-
-math.h
-
-math.h
-
-vec4_length
 
 `f32 vec4_length (vec4 v)`
 
@@ -2084,14 +1762,6 @@ vec4_normalize()
 </div>
 
 ### vec4_normalize()
-
-vec4_normalize
-
-math.h
-
-math.h
-
-vec4_normalize
 
 `vec4 vec4_normalize (vec4 v)`
 
@@ -2140,14 +1810,6 @@ vec4_length()
 
 ### vec4_scale()
 
-vec4_scale
-
-math.h
-
-math.h
-
-vec4_scale
-
 `vec4 vec4_scale (vec4 v, f32 scalar)`
 
 Scales a 4D vector.
@@ -2180,14 +1842,6 @@ The scaled vector.
 </div>
 
 ### vec4_sub()
-
-vec4_sub
-
-math.h
-
-math.h
-
-vec4_sub
 
 `vec4 vec4_sub (vec4 a, vec4 b)`
 

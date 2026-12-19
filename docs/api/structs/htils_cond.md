@@ -1,7 +1,5 @@
 # htils_cond Struct Reference
 
-htils_cond
-
 A condition variable.
 
 `#include <thread.h>`
@@ -17,14 +15,6 @@ A condition variable.
 ## Field Documentation
 
 ### native
-
-native
-
-htils_cond
-
-htils_cond
-
-native
 
 `pthread_cond_t htils_cond::native`
 

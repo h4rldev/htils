@@ -1,7 +1,5 @@
 # include/htils/thread.h File Reference
 
-include/htils/thread.h
-
 Small platform thread layer over POSIX threads and Win32.
 
     #include <pthread.h>
@@ -97,41 +95,17 @@ Small platform thread layer over POSIX threads and Win32.
 
 ### htils_cond_t
 
-htils_cond_t
-
-thread.h
-
-thread.h
-
-htils_cond_t
-
 `typedef struct htils_cond htils_cond_t`
 
 A condition variable.
 
 ### htils_mutex_t
 
-htils_mutex_t
-
-thread.h
-
-thread.h
-
-htils_mutex_t
-
 `typedef struct htils_mutex htils_mutex_t`
 
 A mutex.
 
 ### htils_thread_fn_t
-
-htils_thread_fn_t
-
-thread.h
-
-thread.h
-
-htils_thread_fn_t
 
 `typedef void(* htils_thread_fn_t) (void *arg)`
 
@@ -153,14 +127,6 @@ Parameters
 
 ### htils_thread_t
 
-htils_thread_t
-
-thread.h
-
-thread.h
-
-htils_thread_t
-
 `typedef struct htils_thread htils_thread_t`
 
 A thread.
@@ -170,14 +136,6 @@ The struct is caller-owned and must stay valid until the thread finishes, becaus
 ## Function Documentation
 
 ### htils_cond_broadcast()
-
-htils_cond_broadcast
-
-thread.h
-
-thread.h
-
-htils_cond_broadcast
 
 `void htils_cond_broadcast (htils_cond_t * cond)`
 
@@ -222,14 +180,6 @@ htils_cond_signal()
 </div>
 
 ### htils_cond_destroy()
-
-htils_cond_destroy
-
-thread.h
-
-thread.h
-
-htils_cond_destroy
 
 `void htils_cond_destroy (htils_cond_t * cond)`
 
@@ -276,14 +226,6 @@ htils_cond_init()
 </div>
 
 ### htils_cond_init()
-
-htils_cond_init
-
-thread.h
-
-thread.h
-
-htils_cond_init
 
 `b32 htils_cond_init (htils_cond_t * cond)`
 
@@ -343,14 +285,6 @@ htils_cond_destroy()
 
 ### htils_cond_signal()
 
-htils_cond_signal
-
-thread.h
-
-thread.h
-
-htils_cond_signal
-
 `void htils_cond_signal (htils_cond_t * cond)`
 
 Wakes one thread waiting on a condition variable.
@@ -394,14 +328,6 @@ htils_cond_broadcast()
 </div>
 
 ### htils_cond_wait()
-
-htils_cond_wait
-
-thread.h
-
-thread.h
-
-htils_cond_wait
 
 `void htils_cond_wait (htils_cond_t * cond, htils_mutex_t * mutex)`
 
@@ -452,14 +378,6 @@ htils_cond_signal(), htils_cond_broadcast()
 
 ### htils_mutex_destroy()
 
-htils_mutex_destroy
-
-thread.h
-
-thread.h
-
-htils_mutex_destroy
-
 `void htils_mutex_destroy (htils_mutex_t * mutex)`
 
 Destroys a mutex.
@@ -505,14 +423,6 @@ htils_mutex_init()
 </div>
 
 ### htils_mutex_init()
-
-htils_mutex_init
-
-thread.h
-
-thread.h
-
-htils_mutex_init
 
 `b32 htils_mutex_init (htils_mutex_t * mutex)`
 
@@ -572,14 +482,6 @@ htils_mutex_destroy()
 
 ### htils_mutex_lock()
 
-htils_mutex_lock
-
-thread.h
-
-thread.h
-
-htils_mutex_lock
-
 `void htils_mutex_lock (htils_mutex_t * mutex)`
 
 Acquires a mutex.
@@ -626,14 +528,6 @@ htils_mutex_unlock()
 
 ### htils_mutex_unlock()
 
-htils_mutex_unlock
-
-thread.h
-
-thread.h
-
-htils_mutex_unlock
-
 `void htils_mutex_unlock (htils_mutex_t * mutex)`
 
 Releases a mutex.
@@ -677,14 +571,6 @@ htils_mutex_lock()
 </div>
 
 ### htils_thread_detach()
-
-htils_thread_detach
-
-thread.h
-
-thread.h
-
-htils_thread_detach
 
 `void htils_thread_detach (htils_thread_t * thread)`
 
@@ -731,14 +617,6 @@ htils_thread_start()
 </div>
 
 ### htils_thread_join()
-
-htils_thread_join
-
-thread.h
-
-thread.h
-
-htils_thread_join
 
 `void htils_thread_join (htils_thread_t * thread)`
 
@@ -788,14 +666,6 @@ htils_thread_start()
 </div>
 
 ### htils_thread_start()
-
-htils_thread_start
-
-thread.h
-
-thread.h
-
-htils_thread_start
 
 `b32 htils_thread_start (htils_thread_t * thread, htils_thread_fn_t fn, void * arg)`
 

@@ -1,7 +1,5 @@
 # include/htils/arena.h File Reference
 
-include/htils/arena.h
-
 Reserve-and-commit arena allocator that frees in bulk.
 
     #include <stdatomic.h>
@@ -105,14 +103,6 @@ Reserve-and-commit arena allocator that frees in bulk.
 
 ### arena_alloc
 
-arena_alloc
-
-arena.h
-
-arena.h
-
-arena_alloc
-
 `#define arena_alloc( arena, type, size)`
 
 <div data-wrapper="1" role="strong">
@@ -182,14 +172,6 @@ See also
 </div>
 
 ### arena_alloc_zeroed
-
-arena_alloc_zeroed
-
-arena.h
-
-arena.h
-
-arena_alloc_zeroed
 
 `#define arena_alloc_zeroed( arena, type, size)`
 
@@ -261,14 +243,6 @@ See also
 
 ### arena_dealloc
 
-arena_dealloc
-
-arena.h
-
-arena.h
-
-arena_dealloc
-
 `#define arena_dealloc( arena, type, size)`
 
 <div data-wrapper="1" role="strong">
@@ -327,14 +301,6 @@ See also
 
 ### GiB
 
-GiB
-
-arena.h
-
-arena.h
-
-GiB
-
 `#define GiB( bytes)`
 
 <div data-wrapper="1" role="strong">
@@ -347,14 +313,6 @@ Value:
 
 ### KiB
 
-KiB
-
-arena.h
-
-arena.h
-
-KiB
-
 `#define KiB( bytes)`
 
 <div data-wrapper="1" role="strong">
@@ -366,14 +324,6 @@ Value:
     ((u64)bytes << 10)
 
 ### MiB
-
-MiB
-
-arena.h
-
-arena.h
-
-MiB
 
 `#define MiB( bytes)`
 
@@ -389,27 +339,11 @@ Value:
 
 ### arena_t
 
-arena_t
-
-arena.h
-
-arena.h
-
-arena_t
-
 `typedef struct arena arena_t`
 
 An atomic arena.
 
 ### temp_arena_t
-
-temp_arena_t
-
-arena.h
-
-arena.h
-
-temp_arena_t
 
 `typedef struct temp_arena temp_arena_t`
 
@@ -418,14 +352,6 @@ A temporary arena.
 ## Function Documentation
 
 ### \_\_arena_alloc()
-
-\_\_arena_alloc
-
-arena.h
-
-arena.h
-
-\_\_arena_alloc
 
 `void * __arena_alloc (struct arena * arena, u64 size)`
 
@@ -491,14 +417,6 @@ arena_alloc()
 
 ### \_\_arena_alloc_zeroed()
 
-\_\_arena_alloc_zeroed
-
-arena.h
-
-arena.h
-
-\_\_arena_alloc_zeroed
-
 `void * __arena_alloc_zeroed (struct arena * arena, u64 size)`
 
 Allocates a chunk of zeroed memory from the arena.
@@ -563,14 +481,6 @@ arena_alloc_zeroed()
 
 ### \_\_arena_dealloc()
 
-\_\_arena_dealloc
-
-arena.h
-
-arena.h
-
-\_\_arena_dealloc
-
 `void __arena_dealloc (struct arena * arena, u64 size)`
 
 Deallocates a chunk of memory from the arena.
@@ -623,14 +533,6 @@ arena_dealloc()
 
 ### arena_clear()
 
-arena_clear
-
-arena.h
-
-arena.h
-
-arena_clear
-
 `void arena_clear (arena_t * arena)`
 
 Clears the arena.
@@ -677,25 +579,9 @@ arena_dealloc_to()
 
 ### arena_dealloc_to()
 
-arena_dealloc_to
-
-arena.h
-
-arena.h
-
-arena_dealloc_to
-
 `void arena_dealloc_to (arena_t * arena, u64 pos)`
 
 ### arena_free()
-
-arena_free
-
-arena.h
-
-arena.h
-
-arena_free
 
 `void arena_free (arena_t * arena)`
 
@@ -742,14 +628,6 @@ munmap(), VirtualFree()
 </div>
 
 ### arena_get_stats()
-
-arena_get_stats
-
-arena.h
-
-arena.h
-
-arena_get_stats
 
 `arena_stats_t arena_get_stats (arena_t * arena)`
 
@@ -808,14 +686,6 @@ arena_print_stats()
 </div>
 
 ### arena_new()
-
-arena_new
-
-arena.h
-
-arena.h
-
-arena_new
 
 `arena_t * arena_new (u64 reserve_size, u64 commit_size)`
 
@@ -878,14 +748,6 @@ mmap(), VirtualAlloc(), arena_free()
 
 ### arena_print_stats()
 
-arena_print_stats
-
-arena.h
-
-arena.h
-
-arena_print_stats
-
 `void arena_print_stats (arena_t * arena)`
 
 Prints an arena's memory usage to `stderr`.
@@ -932,14 +794,6 @@ arena_get_stats()
 
 ### temp_arena_free()
 
-temp_arena_free
-
-arena.h
-
-arena.h
-
-temp_arena_free
-
 `void temp_arena_free (temp_arena_t temp)`
 
 Frees a temp_arena.
@@ -985,14 +839,6 @@ temp_arena_new()
 </div>
 
 ### temp_arena_new()
-
-temp_arena_new
-
-arena.h
-
-arena.h
-
-temp_arena_new
 
 `temp_arena_t temp_arena_new (arena_t * arena)`
 

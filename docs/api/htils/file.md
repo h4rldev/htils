@@ -1,7 +1,5 @@
 # include/htils/file.h File Reference
 
-include/htils/file.h
-
 File reading, writing, and size helpers.
 
     #include <stdio.h>
@@ -60,14 +58,6 @@ File reading, writing, and size helpers.
 
 ### file_size()
 
-file_size
-
-file.h
-
-file.h
-
-file_size
-
 `u64 file_size (const string * path)`
 
 Gets the size of a file at `path`.
@@ -125,14 +115,6 @@ file_size_stream()
 </div>
 
 ### file_size_stream()
-
-file_size_stream
-
-file.h
-
-file.h
-
-file_size_stream
 
 `u64 file_size_stream (FILE * stream)`
 
@@ -198,14 +180,6 @@ fstat(), fileno(), \_fstati64(), \_fileno().
 
 ### read_file()
 
-read_file
-
-file.h
-
-file.h
-
-read_file
-
 `string * read_file (arena_t * arena, const string * path)`
 
 Reads the contents of a file at `path` into a string.
@@ -264,14 +238,6 @@ read_file_from_stream()
 </div>
 
 ### read_file_bytes()
-
-read_file_bytes
-
-file.h
-
-file.h
-
-read_file_bytes
 
 `string * read_file_bytes (arena_t * arena, const string * path, const u64 bytes)`
 
@@ -337,14 +303,6 @@ read_file_from_stream_bytes()
 
 ### read_file_from_stream()
 
-read_file_from_stream
-
-file.h
-
-file.h
-
-read_file_from_stream
-
 `string * read_file_from_stream (arena_t * arena, FILE * stream)`
 
 Reads the contents of a file from `stream` into a string.
@@ -405,14 +363,6 @@ fread()
 </div>
 
 ### read_file_from_stream_bytes()
-
-read_file_from_stream_bytes
-
-file.h
-
-file.h
-
-read_file_from_stream_bytes
 
 `string * read_file_from_stream_bytes (arena_t * arena, FILE * stream, const u64 bytes)`
 
@@ -480,14 +430,6 @@ fread()
 
 ### write_to_file()
 
-write_to_file
-
-file.h
-
-file.h
-
-write_to_file
-
 `u64 write_to_file (const string * path, const string * contents)`
 
 Writes `contents` to the file at `path`.
@@ -548,14 +490,6 @@ write_to_file_stream()
 </div>
 
 ### write_to_file_bytes()
-
-write_to_file_bytes
-
-file.h
-
-file.h
-
-write_to_file_bytes
 
 `u64 write_to_file_bytes (const string * path, const string * contents, const u64 bytes)`
 
@@ -623,14 +557,6 @@ write_to_file_stream_bytes()
 
 ### write_to_file_stream()
 
-write_to_file_stream
-
-file.h
-
-file.h
-
-write_to_file_stream
-
 `u64 write_to_file_stream (FILE * stream, const string * contents)`
 
 Writes `contents` to `stream`.
@@ -693,14 +619,6 @@ fwrite()
 </div>
 
 ### write_to_file_stream_bytes()
-
-write_to_file_stream_bytes
-
-file.h
-
-file.h
-
-write_to_file_stream_bytes
 
 `u64 write_to_file_stream_bytes (FILE * stream, const string * contents, const u64 bytes)`
 

@@ -1,7 +1,5 @@
 # htils_mutex Struct Reference
 
-htils_mutex
-
 A mutex.
 
 `#include <thread.h>`
@@ -17,14 +15,6 @@ A mutex.
 ## Field Documentation
 
 ### native
-
-native
-
-htils_mutex
-
-htils_mutex
-
-native
 
 `pthread_mutex_t htils_mutex::native`
 
