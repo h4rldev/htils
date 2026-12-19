@@ -16,9 +16,12 @@ norm() {
 }
 
 convert() {
-  sed -E -e 's|<\?linebreak\?>|\n|g' \
-         -e 's|<link[^>]*>||g' \
-         -e 's|</link>||g' "$1" \
+  sed -E -z \
+    -e 's|<\?linebreak\?>|\n|g' \
+    -e 's|<link[^>]*>||g' \
+    -e 's|</link>||g' \
+    -e 's|<indexterm>.*?</indexterm>||g' \
+    -e 's|<anchor[^>]*/>||g' "$1" \
   | pandoc -f docbook -t gfm --wrap=none
 }
 
