@@ -1,7 +1,17 @@
 name: Test
 on:
   push:
+    paths:
+      - conjure.kdl
+      - src/**
+      - include/**
+      - flake.*
   pull_request:
+    paths:
+      - conjure.kdl
+      - src/**
+      - include/**
+      - flake.*
 
 env:
   CONJURE_VERSION: 0.6.3
