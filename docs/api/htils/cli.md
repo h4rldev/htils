@@ -69,7 +69,11 @@ Adds an option to the cli.
 
 Copies `name` and `desc` into the cli's arena, then generates two forms from `name:` the long form `--<name>`, and the short form made of `-` followed by the first letter of every word, where words are separated by `-` or `_`, consecutive separators are skipped, and a trailing separator is ignored. For example, `output-file` becomes `--output-file` and `-ot`, with `-o` also accepted as the single-letter short. The option is appended to the list printed by the cli's usage function, and `requires_arg` is recorded so parse_cli() can require an argument after it.
 
-`cli_add(cli, string_from_cstr(arena, "output-file"), string_from_cstr(arena, "Write output to a file"), true); // accepts --output-file, -ot, and -o <arg>`
+``` c
+cli_add(cli, string_from_cstr(arena, "output-file"),
+        string_from_cstr(arena, "Write output to a file"), true);
+// accepts --output-file, -ot, and -o <arg>
+```
 
 > [!NOTE]
 > `-h` and `--help` are handled by parse_cli() unless an option already claims `h`.

@@ -211,7 +211,11 @@ Returns the default worker options.
 
 Returns a zero-initialized htils_worker_config_t, so `detach` is false and the worker is joinable with htils_worker_join(). Passing `null` as `config` to htils_worker_spawn() or htils_worker_spawn_task() uses these defaults. Set `detach` to true for a fire-and-forget worker, which is polled with htils_worker_running() instead of joined.
 
-`htils_worker_config_t cfg = htils_worker_config_default(); htils_worker_spawn(&worker, &cfg, fn, userdata); htils_worker_join(&worker);`
+``` c
+htils_worker_config_t cfg = htils_worker_config_default();
+htils_worker_spawn(&worker, &cfg, fn, userdata);
+htils_worker_join(&worker);
+```
 
 <div class="formalpara">
 

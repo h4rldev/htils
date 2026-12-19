@@ -21,7 +21,10 @@ convert() {
     -e 's|<link[^>]*>||g' \
     -e 's|</link>||g' \
     -e 's|<indexterm>.*</indexterm>||g' \
-    -e 's|<anchor[^>]*/>||g' "$1" \
+    -e 's|<anchor[^>]*/>||g' \
+    -e 's|\\\\endiskip|\\|g' \
+    -e 's|<para><literallayout><computeroutput>|<para><programlisting language="c">|g' \
+    -e 's|</computeroutput></literallayout></para>|</programlisting></para>|g' "$1" \
   | pandoc -f docbook -t gfm --wrap=none
 }
 

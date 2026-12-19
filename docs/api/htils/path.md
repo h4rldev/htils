@@ -496,7 +496,7 @@ arena_alloc().
 
 Joins `first` and `second`.
 
-Inserts a separator between the paths when neither has one, and collapses the separator when both have one. The inserted separator is the platform's native one, `/` on Linux and macOS and `\\endiskip` on Windows.
+Inserts a separator between the paths when neither has one, and collapses the separator when both have one. The inserted separator is the platform's native one, `/` on Linux and macOS and `\` on Windows.
 
 <div class="formalpara">
 
@@ -544,11 +544,15 @@ The joined path.
 
 Normalizes `path` lexically.
 
-Removes repeated separators and `.` components, folds `..` into the previous component, keeps the root, and drops a trailing separator unless the result is the root itself. The root is `/` or `//` for a POSIX path, `C:` or `C:/` for a drive path, and `\\server\share` for a UNC path. A relative path that folds to nothing becomes `"."`. Separators are written as the platform's native one: `/` on Linux and macOS, `\\endiskip` on Windows.
+Removes repeated separators and `.` components, folds `..` into the previous component, keeps the root, and drops a trailing separator unless the result is the root itself. The root is `/` or `//` for a POSIX path, `C:` or `C:/` for a drive path, and `\\server\share` for a UNC path. A relative path that folds to nothing becomes `"."`. Separators are written as the platform's native one: `/` on Linux and macOS, `\` on Windows.
 
 The filesystem is never touched, so `..` is folded as text and symlinks are not resolved; use path_canonical() when the real target matters.
 
-`string *clean = path_normalize(arena, string_from_cstr(arena, "a/b/../c/./d/")); // "a/c/d" on Linux and macOS`
+``` c
+string *clean = path_normalize(arena,
+    string_from_cstr(arena, "a/b/../c/./d/"));
+// "a/c/d" on Linux and macOS
+```
 
 > [!NOTE]
 > `"a/../.."` becomes `".."`, and `"/.."` becomes `"/"`.
