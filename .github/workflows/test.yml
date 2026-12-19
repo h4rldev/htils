@@ -4,7 +4,7 @@ on:
   pull_request:
 
 env:
-  CONJURE_VERSION: 0.6.2
+  CONJURE_VERSION: 0.6.3
 
 jobs:
   unix:
