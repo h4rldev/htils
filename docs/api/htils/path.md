@@ -548,6 +548,8 @@ Removes repeated separators and `.` components, folds `..` into the previous com
 
 The filesystem is never touched, so `..` is folded as text and symlinks are not resolved; use path_canonical() when the real target matters.
 
+`string *clean = path_normalize(arena, string_from_cstr(arena, "a/b/../c/./d/")); // "a/c/d" on Linux and macOS`
+
 > [!NOTE]
 > `"a/../.."` becomes `".."`, and `"/.."` becomes `"/"`.
 

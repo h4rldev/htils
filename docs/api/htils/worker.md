@@ -46,7 +46,7 @@ Worker tasks that run on their own threads.
 
 - htils_worker_config_t htils_worker_config_default (void)
 
-  Returns the default worker options (detached).
+  Returns the default worker options.
 
 - b32 htils_worker_spawn (htils_worker_t \*worker, const htils_worker_config_t \*config, htils_worker_fn_t fn, void \*userdata)
 
@@ -207,7 +207,35 @@ Enumerator
 
 `htils_worker_config_t htils_worker_config_default (void )`
 
-Returns the default worker options (detached).
+Returns the default worker options.
+
+Returns a zero-initialized htils_worker_config_t, so `detach` is false and the worker is joinable with htils_worker_join(). Passing `null` as `config` to htils_worker_spawn() or htils_worker_spawn_task() uses these defaults. Set `detach` to true for a fire-and-forget worker, which is polled with htils_worker_running() instead of joined.
+
+`htils_worker_config_t cfg = htils_worker_config_default(); htils_worker_spawn(&worker, &cfg, fn, userdata); htils_worker_join(&worker);`
+
+<div class="formalpara">
+
+<div class="title">
+
+Returns
+
+</div>
+
+A default htils_worker_config_t with `detach` set to false.
+
+</div>
+
+<div class="formalpara">
+
+<div class="title">
+
+See also
+
+</div>
+
+htils_worker_spawn(), htils_worker_spawn_task(), htils_worker_join().
+
+</div>
 
 ### htils_worker_join()
 
