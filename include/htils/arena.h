@@ -232,13 +232,22 @@ void __arena_dealloc(struct arena *arena, u64 size);
  * is a macro so the caller can name the element type; committing more memory
  * when needed is handled by \ref __arena_alloc().
  *
+ * @code
+ * arena_t *arena = arena_new(MiB(64), KiB(64));
+ *
+ * i32 *values = arena_alloc(arena, i32, 16); // 16 i32s, position advanced by 64 bytes
+ * values[0] = 42;
+ *
+ * char *name = arena_alloc(arena, char, 32); // 32 chars, contents uninitialized
+ * @endcode
+ *
  * @pre
  * - @c arena must be valid and cannot be `null`.
  * - @c type must be a valid type and @c size must be greater than 0.
  *
  * @param arena The \ref arena to allocate from.
  * @param type The type of the chunk to allocate.
- * @param size The size of the chunk to allocate.
+ * @param size The number of @c type elements to allocate.
  *
  * @return A pointer to the allocated chunk.
  *
@@ -258,13 +267,19 @@ void __arena_dealloc(struct arena *arena, u64 size);
  * is a macro so the caller can name the element type; committing more memory
  * when needed is handled by \ref __arena_alloc_zeroed().
  *
+ * @code
+ * arena_t *arena = arena_new(MiB(64), KiB(64));
+ *
+ * i32 *zeros = arena_alloc_zeroed(arena, i32, 16); // 16 i32s, all zero
+ * @endcode
+ *
  * @pre
  * - @c arena must be valid and cannot be `null`.
  * - @c type must be a valid type and @c size must be greater than 0.
  *
  * @param arena The \ref arena to allocate from.
  * @param type The type of the chunk to allocate.
- * @param size The size of the chunk to allocate.
+ * @param size The number of @c type elements to allocate.
  *
  * @return A pointer to the allocated chunk.
  *
@@ -284,13 +299,21 @@ void __arena_dealloc(struct arena *arena, u64 size);
  * macro so the caller can name the element type; the work is done in
  * \ref __arena_dealloc().
  *
+ * @code
+ * i32 *values = arena_alloc(arena, i32, 16);
+ *
+ * // Hand the 16 i32s back: the position moves back to where it was before
+ * // the allocation, so a later arena_alloc() reuses the same bytes.
+ * arena_dealloc(arena, i32, 16);
+ * @endcode
+ *
  * @pre
  * - @c arena must be valid and cannot be `null`.
  * - @c type must be a valid type and @c size must be greater than 0.
  *
  * @param arena The \ref arena to deallocate from.
  * @param type The type of the chunk to deallocate.
- * @param size The size of the chunk to deallocate.
+ * @param size The number of @c type elements to deallocate.
  *
  * @see \ref __arena_dealloc()
  */
