@@ -2,6 +2,7 @@
 
 Arena-owned strings with slicing and manipulation helpers.
 
+    #include <string.h>
     #include <htils/arena.h>
     #include <htils/basictypes.h>
 
@@ -20,6 +21,10 @@ Arena-owned strings with slicing and manipulation helpers.
 - \#define HTILS_STR(base)
 
   Creates a string from a C-string using the local `arena`.
+
+- \#define HTILS_STR_SLICE(base)
+
+  Creates a string_slice from a C-string.
 
 ## Typedefs
 
@@ -168,6 +173,45 @@ A pointer to the new string.
 **See also**
 
 string_from_cstr()
+
+### HTILS_STR_SLICE
+
+`#define HTILS_STR_SLICE( base)`
+
+**Value:**
+
+    string_slice_from_cstr((u8 *)(base), (u64)strlen(base))
+
+Creates a string_slice from a C-string.
+
+Measures `base` with strlen() and wraps it as a value with string_slice_from_cstr(). No arena allocation is needed.
+
+> [!NOTE]
+> `base` is evaluated twice, once for the pointer and once by `strlen()`. Do not pass an expression with side effects.
+
+``` c
+string_slice greeting = HTILS_STR_SLICE("hello");
+
+printf("%.*s\n", (int)greeting.len, (cstr *)greeting.base);
+```
+
+**Precondition**
+
+`base` must be valid and cannot be `null`, and must not be empty.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| base | The C-string literal or `cstr` to view. |
+
+**Returns**
+
+A string_slice over `base`.
+
+**See also**
+
+string_slice_from_cstr(), HTILS_STR()
 
 ### print_string
 

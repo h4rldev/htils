@@ -8,6 +8,8 @@
 
 /***********************************/
 
+#include <string.h>
+
 #include <htils/arena.h>
 #include <htils/basictypes.h>
 
@@ -665,5 +667,37 @@ void string_to_upper(string *str);
  * @see \ref string_from_cstr()
  */
 #define HTILS_STR(base) string_from_cstr(arena, base)
+
+//
+//
+//
+
+/**
+ * @brief Creates a \ref string_slice from a C-string.
+ *
+ * @details Measures @c base with <a
+ * href="https://en.cppreference.com/w/c/string/byte/strlen"
+ * target="_blank">strlen()</a> and wraps it as a value with
+ * \ref string_slice_from_cstr(). No arena allocation is needed.
+ *
+ * @note @c base is evaluated twice, once for the pointer and once by
+ * `strlen()`. Do not pass an expression with side effects.
+ *
+ * @code{.c}
+ * string_slice greeting = HTILS_STR_SLICE("hello");
+ *
+ * printf("%.*s\n", (int)greeting.len, (cstr *)greeting.base);
+ * @endcode
+ *
+ * @pre @c base must be valid and cannot be `null`, and must not be empty.
+ *
+ * @param base The C-string literal or `cstr` to view.
+ *
+ * @return A \ref string_slice over @c base.
+ *
+ * @see \ref string_slice_from_cstr(), \ref HTILS_STR()
+ */
+#define HTILS_STR_SLICE(base)                                                  \
+  string_slice_from_cstr((u8 *)(base), (u64)strlen(base))
 
 #endif // !HTILS_STRING_H
