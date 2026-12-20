@@ -82,11 +82,7 @@ Minimal test framework with colored pass and fail lines.
 
 `#define HTILS_TEST( name)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     static const cstr *htils_test_##name(arena_t *arena)
 
@@ -98,11 +94,7 @@ Expands to a `static` function `htils_test_<name>` taking an arena and returning
 
 `#define HTILS_TEST_ASSERT( cond, msg)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       if (!(cond))                                                               \
@@ -115,52 +107,28 @@ Fails the test with `msg` when `cond` is false.
 
 `#define HTILS_TEST_ASSERT_EQ( actual, expected)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     HTILS_TEST_ASSERT_EQ_MSG(actual, expected, null)
 
 Fails the test when two values differ, printing both.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                            |
-|----------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | actual   | The value produced by the code under test. |
 | expected | The value it should equal.                 |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 HTILS_TEST_ASSERT_EQ_MSG()
-
-</div>
 
 ### HTILS_TEST_ASSERT_EQ_MSG
 
 `#define HTILS_TEST_ASSERT_EQ_MSG( actual, expected, msg)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       __typeof__((actual)) _eq_actual = (actual);                                \
@@ -185,31 +153,19 @@ Fails the test when two values differ, printing both and `msg`.
 
 Compares with `==`, which suits scalars and pointers. The expected and actual values are printed with their own format, taken from their compile time type.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                                    |
-|----------|----------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | actual   | The value produced by the code under test.         |
 | expected | The value it should equal.                         |
 | msg      | A message appended to the printed values, or null. |
-
-</div>
 
 ### HTILS_TEST_FMT
 
 `#define HTILS_TEST_FMT( value)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     _Generic((value),                                                            \
         _Bool: "%d",                                                             \
@@ -239,11 +195,7 @@ Return value for a passing test.
 
 `#define HTILS_TEST_RESULT( )`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       if (failures > 0) {                                                        \
@@ -269,11 +221,7 @@ Prints the totals and returns 0 when every test passed, or 1 when any failed.
 
 `#define HTILS_TEST_RUN( name)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       test_count++;                                                              \
@@ -316,30 +264,15 @@ Reports a failed assertion and returns its message.
 
 Writes one `FAIL` line naming `file` and `line` to `stderr`, then returns `msg` so the test function can return it as its result.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                   |
-|------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | file | The source file of the assertion. |
 | line | The line of the assertion.        |
 | msg  | The failure message.              |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 `msg`, unchanged.
 
-</div>

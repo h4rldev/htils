@@ -18,17 +18,9 @@ A three component vector of `f32`.
 
 Used for 3D positions and directions.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec2, vec4
-
-</div>
 
 ## Field Documentation
 

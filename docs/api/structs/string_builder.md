@@ -21,7 +21,7 @@ Keeps the current contents in `str` and the number of bytes its buffer can hold 
 The buffer belongs to the arena and is never freed, and a growth abandons the old buffer rather than moving it.
 
 > [!NOTE]
-> `str` is a valid string at every point, with `str->len` holding the bytes appended so far; pass it to anything that takes a string.
+> `str` is a valid string at every point, with `str->len` holding the bytes appended so far. It is empty after sb_new() and until the first append, and many functions that take a string assert non-empty input, so check `str->len` before passing it to them.
 
 ## Field Documentation
 

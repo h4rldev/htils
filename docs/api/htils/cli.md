@@ -78,34 +78,18 @@ cli_add(cli, string_from_cstr(arena, "output-file"),
 > [!NOTE]
 > `-h` and `--help` are handled by parse_cli() unless an option already claims `h`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cli`, `name`, and `desc` must be valid and cannot be `null`; `name` must also be non-empty and must not start with `-`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|              |                                                          |
-|--------------|----------------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cli          | The cli to add the option to.                            |
 | name         | The name of the option.                                  |
 | desc         | The description of the option.                           |
 | requires_arg | Whether the option requires another argument afterwards. |
-
-</div>
 
 ### cli_new()
 
@@ -115,49 +99,25 @@ Creates a new cli.
 
 Allocates a new htils_cli_t and initializes it with default values.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena`, `argv`, `name`, and `desc` must be valid and cannot be `null`.
 
 - `argc` must be greater than 1.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                                           |
-|-------|-----------------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to use for allocating memory in the cli parser. |
 | argc  | The number of arguments.                                  |
 | argv  | The arguments.                                            |
 | name  | The name of the cli.                                      |
 | desc  | The description of the cli.                               |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A new htils_cli_t struct.
-
-</div>
 
 ### parse_cli()
 
@@ -165,46 +125,53 @@ A new htils_cli_t struct.
 
 Parses the next cli argument.
 
-Call it in a `while` loop and switch on the returned character: the matched argument's code, '?' for an unknown argument, ':' when a required argument was missing, or ';' when an argument unexpectedly needs one.
+Call it in a `while` loop and switch on the returned character: the matched option's first letter, '?' for an unknown option, ':' when a required argument is missing, or ';' when an argument is attached to an option in a form it does not accept. Returns `-1` when parsing ends.
 
-A long argument and a whole short argument are matched first, so the multi-letter short that cli_add() generates (for example `-ot`) is accepted, and only then is a short argument read letter by letter, so `-abc` still bundles three single-letter options. A multi-letter short cannot be bundled with anything else.
+A long option is `--name` when it takes no argument and `--name=value` when it does; `--name value` is not accepted for long options. A short option that takes an argument consumes the next argv entry (`-o value`), and a value attached to it (`-ovalue`) returns ';'. Long flags with `=value` also return ';'. On a match, `cli->optarg` holds the option's argument when it has one; on '?', ':', or ';', `cli->optopt` holds the offending option letter (the first letter after `--` for a long option).
 
-`-h` and `--help` print the usage through htils_cli_t::usage and end parsing with `-1`, unless the cli already has an option that claims `h`.
+A long option and a whole short argument are matched first, so the multi-letter short that cli_add() generates (for example `-ot`) is accepted; only then is a short argument read letter by letter, so `-abc` still bundles three single-letter options. A multi-letter short cannot be bundled with anything else.
 
-<div class="formalpara">
+`-h` and `--help` print the usage through htils_cli_t::usage and return `-1`, unless an option's name starts with `h`. `--` consumes the marker and ends parsing with `-1`; so does the first non-option argument (including a lone `-`), which is left at `cli->argv[cli->optidx]` for the caller.
 
-<div class="title">
+``` c
+i16 opt;
+while ((opt = parse_cli(cli)) != -1) {
+  switch (opt) {
+  case 'o': // output-file
+    printf("output: %s\n", cli->optarg);
+    break;
 
-Precondition
+  case '?':
+    fprintf(stderr, "unknown option\n");
+    return 1;
 
-</div>
+  case ':':
+    fprintf(stderr, "missing argument for option %c\n", (char)cli->optopt);
+    return 1;
+
+  case ';':
+    fprintf(stderr, "unexpected argument for option %c\n",
+(char)cli->optopt);
+    return 1;
+
+  default:
+    printf("option %c\n", (char)opt);
+    break;
+  }
+}
+```
+
+**Precondition**
 
 `cli` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                   |
-|-----|-------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cli | The cli to parse. |
 
-</div>
+**Returns**
 
-<div class="formalpara">
+The matched option's first letter, '?', ':', ';', or `-1` at the end of the arguments, after `--help`, after `--`, or at the first positional argument.
 
-<div class="title">
-
-Returns
-
-</div>
-
-The matched argument, '?', ':', ';', or `-1` at the end of the arguments and after `--help`.
-
-</div>

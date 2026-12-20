@@ -34,7 +34,10 @@ A reusable worker slot.
 
 A reusable worker slot.
 
-Caller-owned, one per concurrent task. Each slot owns one scratch arena, created lazily and cleared at the end of every task. A slot must not be respawned while still running. It runs either a single-shot `fn` or a sliced `task` (exactly one is set).
+Caller-owned, one per concurrent task. Each slot owns one scratch arena, created lazily on the first spawn, reused by later spawns, and cleared at the end of every task. A slot must not be respawned while still running. It runs either a single-shot `fn` or a sliced `task` (exactly one is set).
+
+> [!NOTE]
+> The scratch arena is not freed by htils_worker_join() or when a task finishes. After a non-detached worker is joined, or a detached worker has stopped running, release it with arena_free() on `scratch` when the slot is no longer needed.
 
 ## Field Documentation
 

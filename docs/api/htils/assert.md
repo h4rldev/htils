@@ -30,11 +30,7 @@ Runtime assertion macros with file and line diagnostics.
 
 `#define htils_assert( expr)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((expr) ? (void)0                                                            \
             : __htils_assert_fail(#expr, htils_progname(), __FILE__, __LINE__,   \
@@ -44,31 +40,15 @@ Asserts that `expr` is true, terminating the program otherwise.
 
 On failure, calls \_\_htils_assert_fail() with the expression text, the program name, and the file/line/function via `__FILE__`, `__LINE__`, and `__func__`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                           |
-|------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | expr | The expression to assert. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 \_\_htils_assert_fail()
-
-</div>
 
 ## Function Documentation
 
@@ -83,35 +63,19 @@ Prints the error message to stderr, and then terminates the program using exit()
 > [!NOTE]
 > This function should never be called directly; htils_assert() calls it on a failed assertion.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|            |                           |
-|------------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | expr_str   | The expression as string. |
 | executable | The executable name.      |
 | file       | The file name.            |
 | line       | The line number.          |
 | func       | The function name.        |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_assert(), exit()
-
-</div>
 
 ### htils_progname()
 
@@ -121,26 +85,11 @@ Gets the program name for assertion messages.
 
 Returns `program_invocation_short_name` on Linux, `getprogname()` on macOS, the base name of the executable from `GetModuleFileNameA()` on Windows, and a fixed name on any other platform. None of them needs `argv[0]`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The program name, never `null`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 \_\_htils_assert_fail()
 
-</div>

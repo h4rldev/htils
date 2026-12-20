@@ -86,11 +86,7 @@ Type-agnostic dynamic arrays backed by the arena.
 
 `#define da__grow( arena, darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       if (!(darray) || da_len(darray) >= da_cap(darray)) {                       \
@@ -117,54 +113,26 @@ Grows a dynamic array when it is full.
 
 Reallocates with one and a half times the capacity and copies the existing elements; does nothing while capacity remains. The arena keeps the old block, so a pointer into it stays readable but no longer aliases the array.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the dynamic array from. |
 | darray | The dynamic array to grow.                    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_alloc().
-
-</div>
 
 ### da_append
 
 `#define da_append( arena, darray, item)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       htils_assert(arena != null && "Arena cannot be null.");                    \
@@ -178,55 +146,27 @@ Appends an item to a dynamic array.
 
 Appends `item`, reallocating with one and a half times the capacity and copying the existing elements when the array is full.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena`, `darray`, and `item` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the dynamic array from. |
 | darray | The dynamic array to append to.               |
 | item   | The item to append to the dynamic array.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 da\_\_grow(), arena_alloc().
-
-</div>
 
 ### da_cap
 
 `#define da_cap( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((darray) ? da__hdr(darray)->cap : 0)
 
@@ -236,11 +176,7 @@ Gets the capacity of a dynamic array.
 
 `#define da_clear( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       if (darray)                                                                \
@@ -251,29 +187,17 @@ Clears a dynamic array.
 
 Sets its length to 0; does nothing when the dynamic array is `null`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                             |
-|--------|-----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to clear. |
-
-</div>
 
 ### da_find
 
 `#define da_find( darray, key, eq)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     da__find((darray), da_len(darray), sizeof(*(darray)), (key), (eq))
 
@@ -281,45 +205,21 @@ Finds the first element that matches a key.
 
 Walks the array from index 0 and returns the first index whose element makes `eq` return `true`. A `null` array has no elements.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                              |
-|--------|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to search. |
 | key    | The key to pass to `eq`.     |
 | eq     | The equality predicate.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The zero-based index of the first match, or `-1` when nothing matches or the array is `null`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 da_len(), da_eq_t.
-
-</div>
 
 ### DA_HEADER_SIZE
 
@@ -331,11 +231,7 @@ The size of the header of a dynamic array.
 
 `#define da_insert( arena, darray, idx, item)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       htils_assert(arena != null && "Arena cannot be null.");                    \
@@ -362,60 +258,32 @@ Inserts an item into a dynamic array at an index.
 Captures `item` before the array is touched, so it may read any element of the same array. Grows the array when it is full, shifts the elements from `idx` onward one place right, then writes the captured item at `idx`. Passing da_len() as `idx` appends.
 
 > [!NOTE]
-> `__auto_type` needs GCC or Clang; the tree is built as `gnu11` anyway.
+> Uses the `__typeof__` compiler extension, supported by GCC, Clang, and MSVC 19.39+.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `darray` must be valid and cannot be `null`.
 
 - `idx` must be less than or equal to the array's length.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the dynamic array from. |
 | darray | The dynamic array to insert into.             |
 | idx    | The index to insert at, counted from 0.       |
 | item   | The item to insert, evaluated once.           |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 da_append(), da_remove_at().
-
-</div>
 
 ### da_last
 
 `#define da_last( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     (htils_assert(da__hdr(darray)->len > 0), (darray)[da__hdr(darray)->len - 1])
 
@@ -423,41 +291,21 @@ Gets the last item of a dynamic array.
 
 Asserts that the dynamic array is not empty and returns its last element.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `darray` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                              |
-|--------|----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to get the last item from. |
-
-</div>
 
 ### da_len
 
 `#define da_len( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((darray) ? da__hdr(darray)->len : 0)
 
@@ -467,11 +315,7 @@ Gets the length of a dynamic array.
 
 `#define da_new( arena, darray, initial_capacity)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       htils_assert(arena != null && "Arena cannot be null.");                    \
@@ -491,57 +335,29 @@ Initializes a dynamic array.
 
 Allocates one zeroed block for the da_header_t and `initial_capacity` elements, then points `darray` just past the header.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `darray` must be valid and cannot be `null`.
 
 - `initial_capacity` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|                  |                                               |
-|------------------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena            | The arena to allocate the dynamic array from. |
 | darray           | The dynamic array to initialize.              |
 | initial_capacity | The initial capacity of the dynamic array.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_alloc().
-
-</div>
 
 ### da_pop
 
 `#define da_pop( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       if (darray && da__hdr(darray)->len > 0)                                    \
@@ -552,29 +368,17 @@ Pops the last item from a dynamic array.
 
 Decrements its length; does nothing when the dynamic array is empty or `null`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                |
-|--------|--------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to pop from. |
-
-</div>
 
 ### da_remove_at
 
 `#define da_remove_at( darray, idx)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     do {                                                                         \
       htils_assert(darray != null && "Darray cannot be null.");                  \
@@ -592,46 +396,22 @@ Removes the item at an index from a dynamic array.
 
 Shifts the elements after `idx` one place left and decrements the length. The vacated last slot keeps its old bytes.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `darray` must be valid and cannot be `null`.
 
 - `idx` must be less than the array's length.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                      |
-|--------|--------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to remove from.    |
 | idx    | The index to remove, counted from 0. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 da_insert(), da_pop().
-
-</div>
 
 ## Typedef Documentation
 
@@ -641,44 +421,20 @@ da_insert(), da_pop().
 
 Compares a dynamic array element with a search key.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `element` and `key` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                              |
-|---------|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | element | The element to compare.      |
 | key     | The key passed to da_find(). |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 `true` when the element matches the key, `false` otherwise.
-
-</div>
 
 ### da_header_t
 
@@ -696,59 +452,27 @@ Finds the first matching element in a raw array.
 
 Backs da_find(); it exists so the macro can stay an expression.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `eq` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|           |                                                   |
-|-----------|---------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray    | The first element; may be `null` when `len` is 0. |
 | len       | The number of elements to search.                 |
 | elem_size | The size of one element in bytes.                 |
 | key       | The key to pass to `eq`.                          |
 | eq        | The equality predicate.                           |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The zero-based index of the first match, or `-1` when there is none.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 da_find().
-
-</div>
 
 ### da\_\_hdr()
 
@@ -758,40 +482,17 @@ Gets a dynamic array's header.
 
 The header sits immediately before the array's first element; this offsets back to it.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `da` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                                           |
-|-----|-------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | da  | The dynamic array to get the header from. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The da_header_t of the dynamic array.
 
-</div>

@@ -3,7 +3,7 @@
 
 /**
  * @file atomic_types.h
- * @brief Atomic aliases of the basic integer types for thread-safe builds.
+ * @brief Atomic aliases of the basic integer types.
  */
 
 /***********************************/

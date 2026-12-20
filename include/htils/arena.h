@@ -19,8 +19,37 @@
 
 /***********************************/
 
+/**
+ * @brief Converts kibibytes to bytes.
+ *
+ * @details Expands to `((u64)bytes << 10)`, so the result is a \ref u64.
+ *
+ * @param bytes The number of kibibytes.
+ *
+ * @return The size in bytes as a \ref u64.
+ */
 #define KiB(bytes) ((u64)bytes << 10)
+
+/**
+ * @brief Converts mebibytes to bytes.
+ *
+ * @details Expands to `((u64)bytes << 20)`, so the result is a \ref u64.
+ *
+ * @param bytes The number of mebibytes.
+ *
+ * @return The size in bytes as a \ref u64.
+ */
 #define MiB(bytes) ((u64)bytes << 20)
+
+/**
+ * @brief Converts gibibytes to bytes.
+ *
+ * @details Expands to `((u64)bytes << 30)`, so the result is a \ref u64.
+ *
+ * @param bytes The number of gibibytes.
+ *
+ * @return The size in bytes as a \ref u64.
+ */
 #define GiB(bytes) ((u64)bytes << 30)
 
 //
@@ -59,15 +88,15 @@ typedef struct arena {
 /**
  * @brief A snapshot of an \ref arena's memory usage.
  *
- * @details All sizes are in bytes. @c committed includes the \ref arena
- * header, @c used does not. The fields are read one at a time, so a snapshot
- * taken while another thread allocates is consistent per field but not across
- * fields.
+ * @details All sizes are in bytes. @c reserved and @c used exclude the
+ * \ref arena header, while @c committed includes it. The fields are read one at
+ * a time, so a snapshot taken while another thread allocates is consistent
+ * per field but not across fields.
  *
  * @see \ref arena_get_stats()
  */
 typedef struct {
-  u64 reserved;  /**< The total bytes reserved from the OS. */
+  u64 reserved;  /**< The usable reserve size, header excluded. */
   u64 committed; /**< The bytes currently committed, header included. */
   u64 used;      /**< The bytes currently handed out, header excluded. */
   u64 peak;      /**< The largest used size since creation. */
@@ -93,11 +122,13 @@ typedef struct temp_arena {
  * @brief Creates a new \ref arena.
  *
  * @details Reserves @c reserve_size bytes of virtual address space (plus the
- * \ref arena header) and commits the first @c commit_size bytes. Later
- * allocations commit further @c commit_size chunks as needed, up to the
- * reserve.
- * Backed by <a
- * href="https://man7.org/linux/man-pages/man2/mmap.2.html"
+ * \ref arena header) and commits the first @c commit_size bytes; both sizes
+ * are rounded up to the system page size. Later allocations commit further
+ * @c commit_size chunks as needed, up to the reserve. Invalid sizes, a failed
+ * reserve, or a failed commit terminate the process through
+ * \ref htils_assert().
+ *
+ * Backed by <a href="https://man7.org/linux/man-pages/man2/mmap.2.html"
  * target="_blank">mmap()</a> or <a
  * href="https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc"
  * target="_blank">VirtualAlloc()</a>, depending on the system.
@@ -328,16 +359,16 @@ void __arena_dealloc(struct arena *arena, u64 size);
 //
 //
 
-/*
+/**
  * @brief Sets the \ref arena position to @c pos.
  *
  * @details Moves the position back to @c pos, freeing everything allocated
- * after it. This is what \ref temp_arena_free() and \ref arena_clear() are
- * built on.
+ * after it. Pass a position previously observed in @c arena->pos, or 0 to
+ * rewind to the arena's base. A @c pos at or above the current position
+ * leaves the arena unchanged. This is what \ref temp_arena_free() and
+ * \ref arena_clear() are built on.
  *
- * @pre
- * - @c arena and @c pos must be valid and cannot be `null`.
- * - @c pos must be greater than 0.
+ * @pre @c arena must be valid and cannot be `null`.
  *
  * @param arena The \ref arena to deallocate from.
  * @param pos The position to deallocate to.
@@ -354,8 +385,13 @@ void arena_dealloc_to(arena_t *arena, u64 pos);
  * @brief Clears the \ref arena.
  *
  * @details Resets the position to the base with \ref arena_dealloc_to(), then
- * decommits everything past the initial commit, returning it to the OS. The
- * initial `commit_size` region stays committed.
+ * decommits everything past the initial commit. On Linux this returns the
+ * pages to the OS immediately with `MADV_DONTNEED`; on macOS it uses
+ * `MADV_FREE`, so the kernel may reclaim them lazily.
+ *
+ * @note On macOS the decommitted region is not guaranteed to be zeroed when
+ * later reallocated, because `MADV_FREE` only hints that the pages may be
+ * reclaimed.
  *
  * @pre @c arena must be valid and cannot be `null`.
  *

@@ -17,21 +17,52 @@
 /**
  * @brief Loads environment variables from a `.env` file.
  *
- * @details Parses `KEY=VALUE` lines, with an optional lowercase `export`
- * prefix, and sets each as a process environment variable with `setenv()`
- * (overwriting). Values expand `$VAR`, `${VAR}`, and `${VAR:-default}`
- * references from the process environment, except inside single quotes;
- * `\$` escapes a literal `$`. @c path may be the `.env` file itself, or a
- * directory containing one, in which case the first `.env` found is used.
+ * @details Reads @c path and sets each parsed `KEY=VALUE` as a process
+ * environment variable, overwriting any existing value with `setenv()` (or
+ * `_putenv_s()` on Windows). Keys are trimmed and converted to upper case, so
+ * `api_key=secret` sets `API_KEY`. Blank lines, lines starting with `#` or
+ * `;`, and lines without a non-empty key before `=` are skipped; an optional
+ * lowercase `export` followed by whitespace is stripped first.
+ *
+ * Values are trimmed, one matching pair of surrounding single or double quotes
+ * is removed, and unquoted or double-quoted values expand `$VAR`, `${VAR}`, and
+ * `${VAR:-default}` from the process environment (`getenv()`), including
+ * variables set earlier in the same file. Single-quoted values are literal;
+ * otherwise `\$` escapes a dollar sign, malformed references stay literal, and
+ * environment values are not expanded again. An unset reference expands to
+ * empty; `${VAR:-default}` uses its default when the variable is unset or
+ * empty.
+ *
+ * @c path is parsed directly when its basename is `.env` or it has an
+ * extension. Otherwise it is treated as a directory, searched depth first for
+ * the first file whose name ends in `.env`. If no `.env` file is found, or the
+ * file is empty, the function returns 0.
+ *
+ * @note A line with an empty value, such as `KEY=`, counts as loaded and sets
+ * the variable to an empty string on Linux and macOS. On Windows,
+ * `_putenv_s()` removes the variable instead.
+ *
+ * @code{.c}
+ * arena_t *arena = arena_new(MiB(1), KiB(64));
+ * i32 loaded = htils_dotenv_load(arena, HTILS_STR("./.env"));
+ * if (loaded < 0)
+ *   fprintf(stderr, "failed to load .env\n");
+ *
+ * arena_free(arena);
+ * @endcode
  *
  * @pre
- * - @c path and @c arena must be valid and cannot be `null`.
- * - @c path must exist.
+ * - @c arena and @c path must be valid and cannot be `null`.
+ * - @c path must not be empty.
  *
  * @param arena The arena to allocate from.
  * @param path The `.env` file, or a directory to search for one.
  *
- * @return The number of variables loaded, or -1 on failure.
+ * @return The number of variables loaded, 0 when no `.env` file is found or
+ * the file is empty, or -1 when @c path does not exist or setting a variable
+ * fails.
+ *
+ * @see \ref read_file(), \ref string_split(), \ref string_builder_t.
  */
 i32 htils_dotenv_load(arena_t *arena, const string *path);
 

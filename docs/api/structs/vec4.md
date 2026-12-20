@@ -20,17 +20,9 @@ A four component vector of `f32`.
 
 Used for homogeneous coordinates, colors, and quaternion storage.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec2, vec3
-
-</div>
 
 ## Field Documentation
 

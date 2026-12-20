@@ -212,11 +212,7 @@ Single-precision vectors, quaternions, and 4x4 matrices.
 
 `#define htils_max( a, b)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((a > b) ? a : b)
 
@@ -224,54 +220,26 @@ Returns the larger of two values.
 
 Evaluates its arguments more than once, so avoid arguments with side effects.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                   |
-|-----|-------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first value.  |
 | b   | The second value. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The larger value.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_min
-
-</div>
 
 ### htils_min
 
 `#define htils_min( a, b)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((a < b) ? a : b)
 
@@ -279,44 +247,20 @@ Returns the smaller of two values.
 
 Evaluates its arguments more than once, so avoid arguments with side effects.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                   |
-|-----|-------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first value.  |
 | b   | The second value. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The smaller value.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_max
-
-</div>
 
 ## Function Documentation
 
@@ -328,33 +272,17 @@ Clamps a value into an inclusive range.
 
 The bounds are not compared against each other, so `low` must not exceed `high`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                     |
-|-------|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | value | The value to clamp. |
 | low   | The lower bound.    |
 | high  | The upper bound.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 `low` when `value` is below it, `high` when above it, the value otherwise.
-
-</div>
 
 ### f32_degrees()
 
@@ -362,43 +290,19 @@ Returns
 
 Converts radians to degrees.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                       |
-|---------|-----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | radians | The angle in radians. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The angle in degrees.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 f32_radians()
-
-</div>
 
 ### f32_lerp()
 
@@ -408,45 +312,21 @@ Linearly interpolates between two values.
 
 Computed as `from + (to - from) * t`, so `t == 0` returns `from` and `t == 1` returns `to`. Values outside `[0, 1]` extrapolate.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                           |
-|------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | from | The value at `t == 0`.    |
 | to   | The value at `t == 1`.    |
 | t    | The interpolation factor. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The interpolated value.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 f32_clamp()
-
-</div>
 
 ### f32_radians()
 
@@ -454,43 +334,19 @@ f32_clamp()
 
 Converts degrees to radians.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                       |
-|---------|-----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | degrees | The angle in degrees. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The angle in radians.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 f32_degrees()
-
-</div>
 
 ### mat4_identity()
 
@@ -498,17 +354,9 @@ f32_degrees()
 
 Returns the identity 4x4 matrix.
 
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The identity matrix.
-
-</div>
 
 ### mat4_inverse()
 
@@ -521,31 +369,15 @@ Uses the cofactor expansion of the full matrix, so it handles affine and project
 > [!NOTE]
 > A singular matrix, including one whose determinant is smaller than `1e-6` in magnitude, is replaced by the identity rather than producing infinities.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                       |
-|-----|-----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | in  | The matrix to invert. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The inverse, or the identity when `in` is singular.
-
-</div>
 
 ### mat4_look_at()
 
@@ -555,33 +387,17 @@ Builds a right-handed view matrix.
 
 The camera sits at `eye` and looks at `target`. `up` must not be parallel to the viewing direction, otherwise the basis degenerates.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | eye    | The camera position.                          |
 | target | The point the camera looks at.                |
 | up     | The world up direction, commonly `(0, 1, 0)`. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The view matrix.
-
-</div>
 
 ### mat4_mul()
 
@@ -591,32 +407,16 @@ Multiplies two 4x4 matrices.
 
 `mat4_mul(a, b)` returns `a * b`, so `b` is applied to a vector first and `a` second.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                        |
-|-----|------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The left hand matrix.  |
 | b   | The right hand matrix. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The product.
-
-</div>
 
 ### mat4_mul_point()
 
@@ -629,44 +429,20 @@ Extends the point to `w == 1`, multiplies, and divides by the resulting `w` when
 > [!NOTE]
 > A result with `w == 0` is returned without the perspective divide.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                         |
-|-------|-------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | m     | The matrix.             |
 | point | The point to transform. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The transformed point.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 mat4_mul_vec4()
-
-</div>
 
 ### mat4_mul_vec4()
 
@@ -676,44 +452,20 @@ Multiplies a matrix by a 4D vector.
 
 Performs the full homogeneous product, including the `w` output.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |             |
-|-----|-------------|
+| Parameter | Description |
+|-----------|-------------|
 | m   | The matrix. |
 | v   | The vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 `m * v`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 mat4_mul_point()
-
-</div>
 
 ### mat4_ortho()
 
@@ -723,16 +475,10 @@ Builds an orthographic projection.
 
 Produces OpenGL clip space, with `z == -near` mapping to `-1`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                 |
-|--------|---------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | left   | The left edge of the box.       |
 | right  | The right edge of the box.      |
 | bottom | The bottom edge of the box.     |
@@ -740,19 +486,9 @@ Parameters
 | near   | The distance to the near plane. |
 | far    | The distance to the far plane.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The projection matrix.
-
-</div>
 
 ### mat4_perspective()
 
@@ -762,34 +498,18 @@ Builds a right-handed perspective projection.
 
 Produces OpenGL clip space, with the near plane at `z == -near` mapping to `-1` and the far plane mapping to `1`. A Vulkan renderer has to remap depth to `[0, 1]`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                                     |
-|--------|-----------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | fov_y  | The vertical field of view, in radians.             |
 | aspect | The viewport width divided by its height.           |
 | near   | The distance to the near plane, greater than zero.  |
 | far    | The distance to the far plane, greater than `near`. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The projection matrix.
-
-</div>
 
 ### mat4_rotate()
 
@@ -799,44 +519,20 @@ Builds a rotation matrix around an axis.
 
 The axis is normalized first; a zero axis returns the identity.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                                                          |
-|---------|----------------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | radians | The counter-clockwise angle around the axis, in radians. |
 | axis    | The axis of rotation; a zero axis yields the identity.   |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The rotation matrix.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 quat_axis_angle()
-
-</div>
 
 ### mat4_scale()
 
@@ -844,31 +540,15 @@ quat_axis_angle()
 
 Builds a scale matrix.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                             |
-|-------|-----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | scale | The factor along each axis. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The scale matrix.
-
-</div>
 
 ### mat4_translate()
 
@@ -876,31 +556,15 @@ The scale matrix.
 
 Builds a translation matrix.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                  |
-|--------|----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | offset | The translation along each axis. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The translation matrix.
-
-</div>
 
 ### mat4_transpose()
 
@@ -908,31 +572,15 @@ The translation matrix.
 
 Builds a transposed copy of a matrix.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                          |
-|-----|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | m   | The matrix to transpose. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The transpose.
-
-</div>
 
 ### quat_axis_angle()
 
@@ -942,44 +590,20 @@ Builds a quaternion from an axis and an angle.
 
 The axis is normalized first; a zero axis returns the identity.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                                                          |
-|---------|----------------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | radians | The counter-clockwise angle around the axis, in radians. |
 | axis    | The axis of rotation; a zero axis yields the identity.   |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The unit quaternion that performs the rotation.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 quat_normalize(), quat_to_mat4()
-
-</div>
 
 ### quat_identity()
 
@@ -989,17 +613,9 @@ Returns the identity quaternion.
 
 `(0, 0, 0, 1)`, the rotation by zero degrees.
 
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The identity quaternion.
-
-</div>
 
 ### quat_mul()
 
@@ -1009,32 +625,16 @@ Multiplies two quaternions.
 
 `quat_mul(a, b)` applies `b` first and then `a`, the same order as mat4_mul().
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                            |
-|-----|----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The left hand quaternion.  |
 | b   | The right hand quaternion. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The composed rotation.
-
-</div>
 
 ### quat_normalize()
 
@@ -1045,31 +645,15 @@ Normalizes a quaternion to unit length.
 > [!NOTE]
 > A zero quaternion is replaced by the identity.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                              |
-|-----|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | q   | The quaternion to normalize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The unit quaternion, or the identity when `q` has zero length.
-
-</div>
 
 ### quat_rotate_vec3()
 
@@ -1079,44 +663,20 @@ Rotates a 3D vector by a unit quaternion.
 
 Uses the cross product form of the rotation, which avoids building a matrix. The quaternion must already be normalized.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                            |
-|-----|----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | q   | The rotation, unit length. |
 | v   | The vector to rotate.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The rotated vector.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 quat_axis_angle(), quat_normalize()
-
-</div>
 
 ### quat_to_mat4()
 
@@ -1126,43 +686,19 @@ Converts a unit quaternion to a rotation matrix.
 
 The quaternion must be normalized, otherwise the result scales and shears.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                            |
-|-----|----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | q   | The rotation, unit length. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The equivalent 4x4 rotation matrix.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 quat_rotate_vec3(), mat4_rotate()
-
-</div>
 
 ### vec2_add()
 
@@ -1170,32 +706,16 @@ quat_rotate_vec3(), mat4_rotate()
 
 Adds two 2D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise sum.
-
-</div>
 
 ### vec2_dot()
 
@@ -1203,32 +723,16 @@ The component-wise sum.
 
 Computes the dot product of two 2D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The dot product.
-
-</div>
 
 ### vec2_length()
 
@@ -1238,43 +742,19 @@ Computes the length of a 2D vector.
 
 Calls `sqrtf()`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |             |
-|-----|-------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The euclidean length, never negative.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec2_normalize()
-
-</div>
 
 ### vec2_normalize()
 
@@ -1285,43 +765,19 @@ Normalizes a 2D vector to unit length.
 > [!NOTE]
 > A zero vector is returned unchanged instead of dividing by zero.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                          |
-|-----|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector to normalize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The unit vector, or `v` when its length is zero.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec2_length()
-
-</div>
 
 ### vec2_scale()
 
@@ -1329,32 +785,16 @@ vec2_length()
 
 Scales a 2D vector.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v      | The vector to scale. |
 | scalar | The scale factor.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The scaled vector.
-
-</div>
 
 ### vec2_sub()
 
@@ -1362,32 +802,16 @@ The scaled vector.
 
 Subtracts one 2D vector from another.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                              |
-|-----|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The vector to subtract from. |
 | b   | The vector to subtract.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise difference.
-
-</div>
 
 ### vec3_add()
 
@@ -1395,32 +819,16 @@ The component-wise difference.
 
 Adds two 3D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise sum.
-
-</div>
 
 ### vec3_cross()
 
@@ -1430,32 +838,16 @@ Computes the cross product of two 3D vectors.
 
 Follows the right-hand rule: for `a = (1, 0, 0)` and `b = (0, 1, 0)` the result is `(0, 0, 1)`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The cross product.
-
-</div>
 
 ### vec3_dot()
 
@@ -1463,32 +855,16 @@ The cross product.
 
 Computes the dot product of two 3D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The dot product.
-
-</div>
 
 ### vec3_length()
 
@@ -1498,43 +874,19 @@ Computes the length of a 3D vector.
 
 Calls `sqrtf()`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |             |
-|-----|-------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The euclidean length, never negative.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec3_normalize()
-
-</div>
 
 ### vec3_normalize()
 
@@ -1545,43 +897,19 @@ Normalizes a 3D vector to unit length.
 > [!NOTE]
 > A zero vector is returned unchanged instead of dividing by zero.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                          |
-|-----|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector to normalize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The unit vector, or `v` when its length is zero.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec3_length()
-
-</div>
 
 ### vec3_scale()
 
@@ -1589,32 +917,16 @@ vec3_length()
 
 Scales a 3D vector.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v      | The vector to scale. |
 | scalar | The scale factor.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The scaled vector.
-
-</div>
 
 ### vec3_sub()
 
@@ -1622,32 +934,16 @@ The scaled vector.
 
 Subtracts one 3D vector from another.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                              |
-|-----|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The vector to subtract from. |
 | b   | The vector to subtract.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise difference.
-
-</div>
 
 ### vec4_add()
 
@@ -1655,32 +951,16 @@ The component-wise difference.
 
 Adds two 4D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise sum.
-
-</div>
 
 ### vec4_dot()
 
@@ -1688,32 +968,16 @@ The component-wise sum.
 
 Computes the dot product of two 4D vectors.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                    |
-|-----|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The first vector.  |
 | b   | The second vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The dot product.
-
-</div>
 
 ### vec4_length()
 
@@ -1723,43 +987,19 @@ Computes the length of a 4D vector.
 
 Calls `sqrtf()`.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |             |
-|-----|-------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The euclidean length, never negative.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec4_normalize()
-
-</div>
 
 ### vec4_normalize()
 
@@ -1770,43 +1010,19 @@ Normalizes a 4D vector to unit length.
 > [!NOTE]
 > A zero vector is returned unchanged instead of dividing by zero.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                          |
-|-----|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v   | The vector to normalize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The unit vector, or `v` when its length is zero.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec4_length()
-
-</div>
 
 ### vec4_scale()
 
@@ -1814,32 +1030,16 @@ vec4_length()
 
 Scales a 4D vector.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | v      | The vector to scale. |
 | scalar | The scale factor.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The scaled vector.
-
-</div>
 
 ### vec4_sub()
 
@@ -1847,29 +1047,14 @@ The scaled vector.
 
 Subtracts one 4D vector from another.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                              |
-|-----|------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | The vector to subtract from. |
 | b   | The vector to subtract.      |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The component-wise difference.
 
-</div>

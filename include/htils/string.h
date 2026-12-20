@@ -82,6 +82,14 @@ string *string_new(arena_t *arena, const u64 len);
  * href="https://en.cppreference.com/w/c/string/byte/strlen"
  * target="_blank">strlen()</a>.
  *
+ * @code{.c}
+ * arena_t *arena = arena_new(GiB(1), MiB(1));
+ * string *greeting = string_from_cstr(arena, "hello");
+ * string_concat(arena, greeting, string_from_cstr(arena, " world"));
+ * printf("%" print_string "\n", print_string_arg(greeting));
+ * arena_free(arena);
+ * @endcode
+ *
  * @pre
  * - @c arena and @c base must be valid and cannot be `null`.
  * - @c base must not be empty.
@@ -248,10 +256,18 @@ u64 string_concat(arena_t *arena, string *dest, const string *src);
  * @details Like \ref string_concat(), but appends only the first @c len bytes
  * of @c src.
  *
+ * @code{.c}
+ * string *dest = string_from_cstr(arena, "hello");
+ * string *src = string_from_cstr(arena, "world");
+ *
+ * string_concatb(arena, dest, src, 3);
+ * // dest is "hellowor"
+ * @endcode
+ *
  * @pre
  * - @c arena, @c dest, and @c src must be valid and cannot be `null`.
  * - @c dest and @c src must not be empty.
- * - @c len must be greater than 0.
+ * - @c len must be greater than 0 and no greater than @c src->len.
  *
  * @param arena The \ref arena to allocate the new \ref string from.
  * @param dest The \ref string to append to.
@@ -327,16 +343,27 @@ b32 stringcmp(const string *first, const string *second);
  * @details Compares the first @c len bytes of @c first and @c second to check
  * if they are equal.
  *
+ * @code{.c}
+ * string *a = string_from_cstr(arena, "hello");
+ * string *b = string_from_cstr(arena, "help");
+ *
+ * stringcmpb(a, b, 3); // true, "hel" vs "hel"
+ * stringcmpb(a, b, 4); // false, "hell" vs "help"
+ * @endcode
+ *
  * @pre
  * - @c first and @c second must be valid and cannot be `null`.
  * - @c first and @c second must not be empty.
- * - @c len must be greater than 0.
+ * - @c len must be greater than 0 and no greater than the shorter of @c
+ * first->len and @c second->len.
  *
  * @param first The first \ref string to compare.
  * @param second The second \ref string to compare.
  * @param len The number of bytes to compare.
  *
  * @return True if the bytes are equal, false if they are not.
+ *
+ * @see \ref stringcmp(), \ref stringcmpl()
  */
 b32 stringcmpb(const string *first, const string *second, const u64 len);
 
@@ -374,21 +401,37 @@ i32 stringcmpl(const string *first, const string *second);
 /**
  * @brief Splits a \ref string by a delimiter.
  *
- * @details Splits @c src on every @c delim byte and stores each piece in
- * @c darray as a \ref string. Runs of delimiters are skipped, so empty pieces
- * are never stored.
+ * @details Splits @c src on every @c delim byte and appends each non-empty
+ * piece to @c *darray as a new \ref string allocated from @c arena. Runs of
+ * delimiters are skipped, so empty pieces are never stored; existing elements
+ * of @c *darray are kept.
+ *
+ * @code{.c}
+ * string **parts = {0};
+ * da_new(arena, parts, 4);
+ *
+ * string *line = string_from_cstr(arena, "one,two,,three");
+ * u64 count = string_split(line, ',', &parts, arena);
+ * // count == 3, da_len(parts) == 3, parts[2] is "three"
+ * @endcode
  *
  * @pre
  * - @c src, @c darray, and @c arena must be valid and cannot be `null`.
+ * - @c *darray must be non-null and initialized with \ref da_new().
  * - @c src must not be empty.
  * - @c delim must be greater than 0.
  *
  * @param src The \ref string to split.
  * @param delim The delimiter to split by.
- * @param darray The dynamic array to store the split \ref string in.
- * @param arena The \ref arena to allocate the dynamic array from.
+ * @param darray Pointer to the initialized dynamic array to append the split
+ * \ref string to.
+ * @param arena The \ref arena to allocate the split pieces and array growth
+ * from.
  *
- * @return The number of \ref string stored in @c darray.
+ * @return The number of new \ref string elements appended to @c *darray, not
+ * the array's total length.
+ *
+ * @see \ref da_new(), \ref da_append(), \ref string_join()
  */
 u64 string_split(string *src, u8 delim, string ***darray, arena_t *arena);
 
@@ -401,6 +444,15 @@ u64 string_split(string *src, u8 delim, string ***darray, arena_t *arena);
  *
  * @details Moves @c str's base forward past leading whitespace, then shortens
  * @c len past trailing whitespace.
+ *
+ * @note If @c str is all whitespace, @c len becomes 0 and @c base points one
+ * past the original end.
+ *
+ * @code{.c}
+ * string *s = string_from_cstr(arena, "  hi ");
+ * string_trim(s);
+ * // s is "hi", len == 2
+ * @endcode
  *
  * @pre
  * - @c str must be valid and cannot be `null`.
@@ -420,6 +472,9 @@ void string_trim(string *str);
  * @details Moves @c str's base forward past leading whitespace and shortens
  * @c len by the same amount.
  *
+ * @note If @c str is all whitespace, @c len becomes 0 and @c base points one
+ * past the original end.
+ *
  * @pre
  * - @c str must be valid and cannot be `null`.
  * - @c str must not be empty.
@@ -436,6 +491,8 @@ void string_trim_left(string *str);
  * @brief Trims whitespace from the end of a \ref string.
  *
  * @details Shortens @c str's len past trailing whitespace.
+ *
+ * @note If @c str is all whitespace, @c len becomes 0; @c base is unchanged.
  *
  * @pre
  * - @c str must be valid and cannot be `null`.
@@ -585,6 +642,28 @@ void string_to_upper(string *str);
 //
 //
 
+/**
+ * @brief Creates a \ref string from a C-string using the local @c arena.
+ *
+ * @details Expands to `string_from_cstr(arena, base)`, so a variable named
+ * @c arena of type \ref arena_t must be in scope at the expansion point.
+ *
+ * @code{.c}
+ * arena_t *arena = arena_new(MiB(1), KiB(64));
+ * string *greeting = HTILS_STR("hello");
+ *
+ * printf("%" print_string "\n", print_string_arg(greeting));
+ * arena_free(arena);
+ * @endcode
+ *
+ * @pre @c base must be valid and cannot be `null`, and must not be empty.
+ *
+ * @param base The C-string literal or `cstr` to convert.
+ *
+ * @return A pointer to the new \ref string.
+ *
+ * @see \ref string_from_cstr()
+ */
 #define HTILS_STR(base) string_from_cstr(arena, base)
 
 #endif // !HTILS_STRING_H

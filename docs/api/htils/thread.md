@@ -111,19 +111,11 @@ A mutex.
 
 A function run on a thread.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                                             |
-|-----|---------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arg | The argument passed when the thread starts. |
-
-</div>
 
 ### htils_thread_t
 
@@ -141,43 +133,19 @@ The struct is caller-owned and must stay valid until the thread finishes, becaus
 
 Wakes all threads waiting on a condition variable.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cond` must be a valid, initialized condition variable.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                      |
-|------|--------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cond | The condition variable to broadcast. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_cond_signal()
-
-</div>
 
 ### htils_cond_destroy()
 
@@ -187,43 +155,19 @@ Destroys a condition variable.
 
 On POSIX this calls `pthread_cond_destroy()`; on Win32 there is nothing to release.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cond` must be a valid, initialized condition variable.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                    |
-|------|------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cond | The condition variable to destroy. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_cond_init()
-
-</div>
 
 ### htils_cond_init()
 
@@ -233,55 +177,23 @@ Initializes a condition variable.
 
 On POSIX this calls `pthread_cond_init()`; on Win32 it calls `InitializeConditionVariable()`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cond` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                       |
-|------|---------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cond | The condition variable to initialize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True on success, or false when the condition variable could not be initialized.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_cond_destroy()
-
-</div>
 
 ### htils_cond_signal()
 
@@ -289,43 +201,19 @@ htils_cond_destroy()
 
 Wakes one thread waiting on a condition variable.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cond` must be a valid, initialized condition variable.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                   |
-|------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cond | The condition variable to signal. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_cond_broadcast()
-
-</div>
 
 ### htils_cond_wait()
 
@@ -335,46 +223,22 @@ Waits on a condition variable.
 
 Atomically releases `mutex` and blocks until `cond` is signalled or broadcast, then reacquires `mutex` before returning.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `cond` must be a valid, initialized condition variable.
 
 - `mutex` must be a valid, initialized mutex locked by the calling thread.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                    |
-|-------|------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | cond  | The condition variable to wait on. |
 | mutex | The mutex guarding the condition.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_cond_signal(), htils_cond_broadcast()
-
-</div>
 
 ### htils_mutex_destroy()
 
@@ -384,43 +248,19 @@ Destroys a mutex.
 
 On POSIX this calls `pthread_mutex_destroy()`; on Win32 there is nothing to release because an SRW lock has no destructor.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `mutex` must be a valid, initialized mutex.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                       |
-|-------|-----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | mutex | The mutex to destroy. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_mutex_init()
-
-</div>
 
 ### htils_mutex_init()
 
@@ -430,55 +270,23 @@ Initializes a mutex.
 
 On POSIX this calls `pthread_mutex_init()`; on Win32 it calls `InitializeSRWLock()`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `mutex` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                          |
-|-------|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | mutex | The mutex to initialize. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True on success, or false when the mutex could not be initialized.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_mutex_destroy()
-
-</div>
 
 ### htils_mutex_lock()
 
@@ -488,43 +296,19 @@ Acquires a mutex.
 
 Blocks until the calling thread owns `mutex`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `mutex` must be a valid, initialized mutex.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                    |
-|-------|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | mutex | The mutex to lock. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_mutex_unlock()
-
-</div>
 
 ### htils_mutex_unlock()
 
@@ -532,43 +316,19 @@ htils_mutex_unlock()
 
 Releases a mutex.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `mutex` must be locked by the calling thread.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                      |
-|-------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | mutex | The mutex to unlock. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_mutex_lock()
-
-</div>
 
 ### htils_thread_detach()
 
@@ -578,43 +338,19 @@ Detaches a thread.
 
 Releases the thread handle without waiting, so the thread keeps running until `fn` returns. On POSIX this calls `pthread_detach()`; on Win32 it closes the thread handle.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `thread` must be a valid, started thread that was not joined.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                       |
-|--------|-----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | thread | The thread to detach. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_thread_start()
-
-</div>
 
 ### htils_thread_join()
 
@@ -627,43 +363,19 @@ On POSIX this calls `pthread_join()`; on Win32 it waits with `WaitForSingleObjec
 > [!NOTE]
 > Call it exactly once for a started, non-detached thread.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `thread` must be a valid, started thread that was not detached.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                     |
-|--------|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | thread | The thread to join. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_thread_start()
-
-</div>
 
 ### htils_thread_start()
 
@@ -673,56 +385,23 @@ Starts a thread.
 
 Stores `fn` and `arg` in `thread`, then creates the platform thread with a wrapper that runs `fn(arg)`. On POSIX this calls `pthread_create()`; on Win32 it calls `CreateThread()`.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
+When not `null`, `thread` must point to a writable htils_thread_t and `fn` must be a valid function pointer.
 
-Precondition
+**Parameters**
 
-</div>
-
-- `thread` must be valid and cannot be `null`.
-
-- `fn` must be valid and cannot be `null`.
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | thread | The caller-owned thread struct to initialize. |
 | fn     | The function to run on the new thread.        |
 | arg    | The argument passed to `fn`.                  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True on success, or false when `thread` or `fn` is `null`, or the thread could not be created.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_thread_join(), htils_thread_detach()
 
-</div>

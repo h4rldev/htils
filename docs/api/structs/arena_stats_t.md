@@ -18,19 +18,11 @@ A snapshot of an arena's memory usage.
 
 A snapshot of an arena's memory usage.
 
-All sizes are in bytes. `committed` includes the arena header, `used` does not. The fields are read one at a time, so a snapshot taken while another thread allocates is consistent per field but not across fields.
+All sizes are in bytes. `reserved` and `used` exclude the arena header, while `committed` includes it. The fields are read one at a time, so a snapshot taken while another thread allocates is consistent per field but not across fields.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_get_stats()
-
-</div>
 
 ## Field Documentation
 
@@ -50,7 +42,7 @@ The largest used size since creation.
 
 `u64 arena_stats_t::reserved`
 
-The total bytes reserved from the OS.
+The usable reserve size, header excluded.
 
 ### used
 

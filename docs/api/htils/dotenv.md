@@ -24,45 +24,42 @@
 
 Loads environment variables from a `.env` file.
 
-Parses `KEY=VALUE` lines, with an optional lowercase `export` prefix, and sets each as a process environment variable with `setenv()` (overwriting). Values expand `$VAR`, `${VAR}`, and `${VAR:-default}` references from the process environment, except inside single quotes; `\$` escapes a literal `$`. `path` may be the `.env` file itself, or a directory containing one, in which case the first `.env` found is used.
+Reads `path` and sets each parsed `KEY=VALUE` as a process environment variable, overwriting any existing value with `setenv()` (or `_putenv_s()` on Windows). Keys are trimmed and converted to upper case, so `api_key=secret` sets `API_KEY`. Blank lines, lines starting with `#` or `;`, and lines without a non-empty key before `=` are skipped; an optional lowercase `export` followed by whitespace is stripped first.
 
-<div class="formalpara">
+Values are trimmed, one matching pair of surrounding single or double quotes is removed, and unquoted or double-quoted values expand `$VAR`, `${VAR}`, and `${VAR:-default}` from the process environment (`getenv()`), including variables set earlier in the same file. Single-quoted values are literal; otherwise `\$` escapes a dollar sign, malformed references stay literal, and environment values are not expanded again. An unset reference expands to empty; `${VAR:-default}` uses its default when the variable is unset or empty.
 
-<div class="title">
+`path` is parsed directly when its basename is `.env` or it has an extension. Otherwise it is treated as a directory, searched depth first for the first file whose name ends in `.env`. If no `.env` file is found, or the file is empty, the function returns 0.
 
-Precondition
+> [!NOTE]
+> A line with an empty value, such as `KEY=`, counts as loaded and sets the variable to an empty string on Linux and macOS. On Windows, `_putenv_s()` removes the variable instead.
 
-</div>
+``` c
+arena_t *arena = arena_new(MiB(1), KiB(64));
+i32 loaded = htils_dotenv_load(arena, HTILS_STR("./.env"));
+if (loaded < 0)
+  fprintf(stderr, "failed to load .env\n");
 
-- `path` and `arena` must be valid and cannot be `null`.
+arena_free(arena);
+```
 
-- `path` must exist.
+**Precondition**
 
-</div>
+- `arena` and `path` must be valid and cannot be `null`.
 
-<div class="formalpara">
+- `path` must not be empty.
 
-<div class="title">
+**Parameters**
 
-Parameters
-
-</div>
-
-|       |                                                    |
-|-------|----------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.                        |
 | path  | The `.env` file, or a directory to search for one. |
 
-</div>
+**Returns**
 
-<div class="formalpara">
+The number of variables loaded, 0 when no `.env` file is found or the file is empty, or -1 when `path` does not exist or setting a variable fails.
 
-<div class="title">
+**See also**
 
-Returns
+read_file(), string_split(), string_builder_t.
 
-</div>
-
-The number of variables loaded, or -1 on failure.
-
-</div>

@@ -19,8 +19,6 @@
  * @pre @c arg must point to a valid \ref htils_worker_t.
  *
  * @param arg The worker to run, as a `void *`.
- *
- * @return Always `null`.
  */
 static void htils_worker_entry(void *arg) {
   htils_worker_t *worker = (htils_worker_t *)arg;

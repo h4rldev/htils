@@ -253,9 +253,8 @@ void htils_cond_broadcast(htils_cond_t *cond);
  * thread with a wrapper that runs `fn(arg)`. On POSIX this calls
  * `pthread_create()`; on Win32 it calls `CreateThread()`.
  *
- * @pre
- * - @c thread must be valid and cannot be `null`.
- * - @c fn must be valid and cannot be `null`.
+ * @pre When not `null`, @c thread must point to a writable
+ * \ref htils_thread_t and @c fn must be a valid function pointer.
  *
  * @param thread The caller-owned thread struct to initialize.
  * @param fn The function to run on the new thread.

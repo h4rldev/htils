@@ -62,7 +62,7 @@ Worker tasks that run on their own threads.
 
 - void htils_worker_set_paused (htils_worker_t \*worker, b32 paused)
 
-  Pauses or resumes a sliced worker.
+  Pauses or resumes a worker.
 
 - b32 htils_worker_running (const htils_worker_t \*worker)
 
@@ -100,34 +100,18 @@ A single-shot worker body.
 
 Runs once on its own thread. `userdata` carries the task's inputs and result: the caller pre-allocates the result storage and points a field at it. `scratch` is private working memory, cleared when the task returns. For a long task, poll htils_worker_should_stop() and return early.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `userdata` must point to storage that is valid for reading and writing, unless the body is context-less.
 
 - `scratch` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                                  |
-|----------|--------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | userdata | The caller's task context (input and result).    |
 | scratch  | The worker's scratch arena, cleared at task end. |
-
-</div>
 
 ### htils_worker_t
 
@@ -135,7 +119,10 @@ Parameters
 
 A reusable worker slot.
 
-Caller-owned, one per concurrent task. Each slot owns one scratch arena, created lazily and cleared at the end of every task. A slot must not be respawned while still running. It runs either a single-shot `fn` or a sliced `task` (exactly one is set).
+Caller-owned, one per concurrent task. Each slot owns one scratch arena, created lazily on the first spawn, reused by later spawns, and cleared at the end of every task. A slot must not be respawned while still running. It runs either a single-shot `fn` or a sliced `task` (exactly one is set).
+
+> [!NOTE]
+> The scratch arena is not freed by htils_worker_join() or when a task finishes. After a non-detached worker is joined, or a detached worker has stopped running, release it with arena_free() on `scratch` when the slot is no longer needed.
 
 ### htils_worker_task_t
 
@@ -145,46 +132,22 @@ A sliced task body.
 
 Called repeatedly by a library-owned loop that checks stop and pause between slices, so the body never polls. Do one bounded unit of work per call and return. `scratch` persists across slices and is cleared only when the task ends.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `userdata` must point to storage that is valid for reading and writing, unless the task is context-less.
 
 - `scratch` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                                  |
-|----------|--------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | userdata | The caller's task context (input and result).    |
 | scratch  | The worker's scratch arena, kept between slices. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 HTILS_WORKER_CONTINUE for another slice, or HTILS_WORKER_DONE to finish.
-
-</div>
 
 ## Enumeration Type Documentation
 
@@ -194,12 +157,12 @@ HTILS_WORKER_CONTINUE for another slice, or HTILS_WORKER_DONE to finish.
 
 Result of one task slice.
 
-|                       |                         |
-|-----------------------|-------------------------|
+**Enumerator**
+
+| Enumerator | Description |
+|------------|-------------|
 | HTILS_WORKER_CONTINUE | Run another slice.      |
 | HTILS_WORKER_DONE     | Finished; end the task. |
-
-Enumerator
 
 ## Function Documentation
 
@@ -212,34 +175,22 @@ Returns the default worker options.
 Returns a zero-initialized htils_worker_config_t, so `detach` is false and the worker is joinable with htils_worker_join(). Passing `null` as `config` to htils_worker_spawn() or htils_worker_spawn_task() uses these defaults. Set `detach` to true for a fire-and-forget worker, which is polled with htils_worker_running() instead of joined.
 
 ``` c
+htils_worker_t worker = {0};
 htils_worker_config_t cfg = htils_worker_config_default();
+
 htils_worker_spawn(&worker, &cfg, fn, userdata);
 htils_worker_join(&worker);
+
+arena_free(worker.scratch);
 ```
 
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A default htils_worker_config_t with `detach` set to false.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_worker_spawn(), htils_worker_spawn_task(), htils_worker_join().
-
-</div>
 
 ### htils_worker_join()
 
@@ -247,21 +198,13 @@ htils_worker_spawn(), htils_worker_spawn_task(), htils_worker_join().
 
 Waits for the task to finish.
 
-Joins the thread. Call it exactly once for a non-detached worker; a no-op when `worker` is `null`, detached, or was never started.
+Joins the thread. Call it exactly once for a non-detached worker; a no-op when `worker` is `null`, detached, or was never started. Does not free the scratch arena; release that separately with arena_free().
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                     |
-|--------|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker | The worker to join. |
-
-</div>
 
 ### htils_worker_paused()
 
@@ -269,31 +212,15 @@ Parameters
 
 Checks whether a sliced worker is paused.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker | The worker to check. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True if the worker is paused; false when it is not, or when `worker` is `null`.
-
-</div>
 
 ### htils_worker_request_stop()
 
@@ -301,21 +228,17 @@ True if the worker is paused; false when it is not, or when `worker` is `null`.
 
 Requests that a worker stop.
 
-Clears the running flag. A sliced task stops at the next slice boundary; a single-shot body observes it through htils_worker_should_stop(). Non-blocking, and a no-op when `worker` is `null`.
+Clears the running flag and signals the pause condition so a paused sliced task wakes. A running sliced task returns from its current slice and starts no new one; a single-shot body observes the request through htils_worker_should_stop(). Returns without waiting for the task to finish, and is a no-op when `worker` is `null`.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
+`worker`, when not `null`, must have been initialized by a successful htils_worker_spawn() or htils_worker_spawn_task() call.
 
-Parameters
+**Parameters**
 
-</div>
-
-|        |                       |
-|--------|-----------------------|
-| worker | The worker to signal. |
-
-</div>
+| Parameter | Description |
+|-----------|-------------|
+| worker | The worker to signal, or `null` to do nothing. |
 
 ### htils_worker_running()
 
@@ -323,66 +246,34 @@ Parameters
 
 Checks whether a worker is running a task.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker | The worker to check. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True if the worker is running a task; false when it is not, or when `worker` is `null`.
-
-</div>
 
 ### htils_worker_set_paused()
 
 `void htils_worker_set_paused (htils_worker_t * worker, b32 paused)`
 
-Pauses or resumes a sliced worker.
+Pauses or resumes a worker.
 
-Parks the worker between slices until it is resumed or stopped; a no-op for single-shot workers, for a slot that is not running, and when `worker` is `null`.
+Sets the worker's pause flag. A sliced task parks between slices while the flag is set and resumes when it is cleared; clearing the flag also signals the pause condition so a parked task wakes. A single-shot body is not parked, but htils_worker_paused() still reports the flag. Passing `null` is a no-op.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
+`worker`, when not `null`, must have been initialized by a successful htils_worker_spawn() or htils_worker_spawn_task() call.
 
-Precondition
+**Parameters**
 
-</div>
-
-`worker` is a valid, running slot.
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                            |
-|--------|--------------------------------------------|
-| worker | The worker to pause.                       |
-| paused | Whether to pause (true) or resume (false). |
-
-</div>
+| Parameter | Description |
+|-----------|-------------|
+| worker | The worker to pause, or `null` to do nothing. |
+| paused | Whether to pause (true) or resume (false).    |
 
 ### htils_worker_should_stop()
 
@@ -392,43 +283,19 @@ Checks whether a stop was requested.
 
 Poll it from a single-shot body; a sliced body does not need to.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                      |
-|--------|----------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker | The worker to check. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True if a stop was requested, or when `worker` is `null`; false otherwise.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 htils_worker_request_stop()
-
-</div>
 
 ### htils_worker_spawn()
 
@@ -436,50 +303,26 @@ htils_worker_request_stop()
 
 Spawns a single-shot worker.
 
-Runs `fn` once on a new thread; the slot must not already be running.
+Runs `fn` once on a new thread. The slot must be zero-initialized before its first spawn (for example `htils_worker_t worker = {0};`) and must not already be running. Its scratch arena is created on first spawn, reused by later spawns, and cleared at the end of every task.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
-
-Precondition
-
-</div>
-
-- `worker` must be a valid slot that is not running.
+- `worker` must be valid and cannot be `null`; before its first spawn it must be zero-initialized, and it must not already be running.
 
 - `fn` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                      |
-|----------|--------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker   | The slot to initialize.              |
 | config   | Options, or `null` for the defaults. |
 | fn       | The single-shot function to run.     |
 | userdata | The task context passed to `fn`.     |
 
-</div>
+**Returns**
 
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
-
-True on success, or false when `worker` or `fn` is `null`, or the thread could not be created.
-
-</div>
+True on success, or false when `worker` or `fn` is `null`, when `worker` is already running, or when the thread or pause primitives could not be created.
 
 ### htils_worker_spawn_task()
 
@@ -487,47 +330,24 @@ True on success, or false when `worker` or `fn` is `null`, or the thread could n
 
 Spawns a sliced worker task.
 
-Runs `task` in a library-owned loop that checks stop and pause between slices, so the body never polls. `task` returns HTILS_WORKER_CONTINUE to keep going, or HTILS_WORKER_DONE to finish.
+Runs `task` in a library-owned loop that checks stop and pause between slices, so the body never polls. `task` returns HTILS_WORKER_CONTINUE to keep going, or HTILS_WORKER_DONE to finish. The slot must be zero-initialized before its first spawn (for example `htils_worker_t worker = {0};`) and must not already be running. Its scratch arena is created on first spawn, reused by later spawns, and cleared at the end of every task.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
-
-Precondition
-
-</div>
-
-- `worker` must be a valid slot that is not running.
+- `worker` must be valid and cannot be `null`; before its first spawn it must be zero-initialized, and it must not already be running.
 
 - `task` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                      |
-|----------|--------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | worker   | The slot to initialize.              |
 | config   | Options, or `null` for the defaults. |
 | task     | The sliced task to run.              |
 | userdata | The task context passed to `task`.   |
 
-</div>
+**Returns**
 
-<div class="formalpara">
+True on success, or false when `worker` or `task` is `null`, when `worker` is already running, or when the thread or pause primitives could not be created.
 
-<div class="title">
-
-Returns
-
-</div>
-
-True on success, or false when `worker` or `task` is `null`, or the thread could not be created.
-
-</div>

@@ -20,17 +20,9 @@ A rotation quaternion of `f32`.
 
 Stored as `(x, y, z, w)`, where `w` is the scalar part. Unit length rotations only; quat_normalize() restores that after repeated products.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 quat_axis_angle(), quat_to_mat4()
-
-</div>
 
 ## Field Documentation
 

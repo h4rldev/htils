@@ -14,17 +14,9 @@ A 4x4 matrix of `f32` in column-major order.
 
 Element `(row, column)` lives at `m[column * 4 + row]`, the layout OpenGL and Vulkan expect when a matrix is uploaded as sixteen floats. The constructors and mat4_mul() follow that order, so `mat4_mul(a, b)` applies `b` first and then `a`.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 mat4_identity(), mat4_mul()
-
-</div>
 
 ## Field Documentation
 

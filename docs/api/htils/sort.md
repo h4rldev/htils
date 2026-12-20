@@ -55,11 +55,7 @@ In-place sorting of contiguous arrays, unstable or stable.
 
 `#define da_sort( darray, cmp)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     sort_unstable((darray), da_len(darray), sizeof(*(darray)), (cmp))
 
@@ -67,54 +63,26 @@ Sorts a dynamic array in place, without preserving equal elements.
 
 Expands to sort_unstable() with the length from da_len() and the element size from `sizeof(*(darray))`. Does nothing for a `null` or single-element array.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cmp` must be valid and cannot be `null` when the array holds two or more elements.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                        |
-|--------|----------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array to sort.             |
 | cmp    | The comparator to order elements with. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sort_unstable(), da_sort_stable()
-
-</div>
 
 ### da_sort_stable
 
 `#define da_sort_stable( arena, darray, cmp)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     sort_stable((arena), (darray), da_len(darray), sizeof(*(darray)), (cmp))
 
@@ -122,55 +90,27 @@ Sorts a dynamic array in place, preserving equal elements.
 
 Expands to sort_stable() with the length from da_len() and the element size from `sizeof(*(darray))`. Does nothing for a `null` or single-element array.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `cmp` must be valid and cannot be `null` when the array holds two or more elements.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                                     |
-|--------|-----------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the sort scratch buffer from. |
 | darray | The dynamic array to sort.                          |
 | cmp    | The comparator to order elements with.              |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sort_stable(), da_sort()
-
-</div>
 
 ### string_darray_sort
 
 `#define string_darray_sort( darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     da_sort((darray), string__cmp_ptr)
 
@@ -178,41 +118,21 @@ Sorts a dynamic array of string pointers by contents.
 
 Expands to da_sort() with string\_\_cmp_ptr() as the comparator.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                               |
-|--------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | darray | The dynamic array of string pointers to sort. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 stringcmpl(), string_darray_sort_stable()
-
-</div>
 
 ### string_darray_sort_stable
 
 `#define string_darray_sort_stable( arena, darray)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     da_sort_stable((arena), (darray), string__cmp_ptr)
 
@@ -220,32 +140,16 @@ Sorts a dynamic array of string pointers by contents, stably.
 
 Expands to da_sort_stable() with string\_\_cmp_ptr() as the comparator.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                                     |
-|--------|-----------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the sort scratch buffer from. |
 | darray | The dynamic array of string pointers to sort.       |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 stringcmpl(), string_darray_sort()
-
-</div>
 
 ## Typedef Documentation
 
@@ -257,17 +161,9 @@ A comparison function for sorting.
 
 Matches the shape of the comparator that qsort() takes: it receives pointers to two elements and returns a negative value when the first sorts before the second, zero when they compare equal, and a positive value otherwise. To keep a sort stable, the comparator must be a strict weak ordering.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sort_unstable(), sort_stable()
-
-</div>
 
 ## Function Documentation
 
@@ -284,13 +180,7 @@ Runs a powersort merge: natural ascending and strictly descending runs, short ru
 >
 > Allocates from `arena` and never frees; the arena must outlive the call. Use sort_unstable() when the extra memory is not wanted.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
@@ -300,37 +190,19 @@ Precondition
 
 - `cmp` must be valid and cannot be `null` when `len` is greater than 1.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|           |                                                |
-|-----------|------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena     | The arena to allocate the scratch buffer from. |
 | base      | The first element of the array.                |
 | len       | The number of elements in the array.           |
 | elem_size | The size of one element in bytes.              |
 | cmp       | The comparator to order elements with.         |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sort_unstable(), da_sort_stable()
-
-</div>
 
 ### sort_unstable()
 
@@ -343,13 +215,7 @@ Runs a pdqsort-shaped introsort: insertion sort below 24 elements, a median-of-t
 > [!NOTE]
 > Not stable: equal elements may change order. Use sort_stable() when that matters.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `base` must be valid and cannot be `null` when `len` is greater than 1.
 
@@ -357,36 +223,18 @@ Precondition
 
 - `cmp` must be valid and cannot be `null` when `len` is greater than 1.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|           |                                        |
-|-----------|----------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | base      | The first element of the array.        |
 | len       | The number of elements in the array.   |
 | elem_size | The size of one element in bytes.      |
 | cmp       | The comparator to order elements with. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sort_stable(), da_sort()
-
-</div>
 
 ### string\_\_cmp_ptr()
 
@@ -396,41 +244,18 @@ Compares two elements of a dynamic array of string pointers.
 
 Dereferences both elements and hands them to stringcmpl(), so it can be used with da_sort() and da_sort_stable().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `a` and `b` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                                |
-|-----|--------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | a   | A pointer to a string pointer. |
 | b   | A pointer to a string pointer. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The result of stringcmpl() on the two pointed-to strings.
 
-</div>

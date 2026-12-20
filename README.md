@@ -22,7 +22,7 @@ Windows support as well.
 ## Features
 
 - Basic type aliases (`u8`-`u64`, `i8`-`i64`, `b32`, `cstr`, `ucstr`, `null`)
-  and atomic aliases for thread-safe builds.
+  and C11 atomic aliases.
 - A small reserve-and-commit arena allocator, with scoped temporary arenas and
   usage statistics.
 - A string type over unsigned 8-bit integers with slice views, search, replace,
@@ -54,8 +54,8 @@ documentation.
 ### htils
 
 `htils.h` is the umbrella header; define `HTILS_USE_ALL`,
-`HTILS_USE_MUSTHAVES`, or a per-module `HTILS_USE_*` selector to include the
-headers you need.
+`HTILS_USE_MUSTHAVES`, or a per-module `HTILS_USE_*` selector (including
+`HTILS_USE_MATH` and `HTILS_USE_ATOMIC_TYPES`) to include the headers you need.
 
 > Basic types
 
@@ -63,7 +63,7 @@ headers you need.
 
 > Atomic types
 
-`htils/atomic_types.h` (header-only, for thread-safe builds).
+`htils/atomic_types.h` (header-only).
 
 > Arena allocator
 
@@ -132,15 +132,15 @@ headers you need.
 - A C compiler supported by Conjure (GCC or Clang; MSVC for the `*-msvc`
   profiles)
 - [conjure](https://codeberg.org/h4rl/conjure)
-- Optional: `doxygen` for the documentation site, or Nix for the flake
-  packages and dev shell
+- Optional: `doxygen` and `pandoc` to regenerate the docs, or Nix for the
+  flake packages and dev shell
 
 ### How to build
 
 ```
-conjure build -p htils-release          # shared library
-conjure build -p htils-release-static   # static library
-conjure build -p htils-debug            # debug static library
+conjure as htils-release build          # shared library
+conjure as htils-release-static build   # static library
+conjure as htils-debug build            # debug static library
 ```
 
 Artifacts are written under `lib/<profile>/`.
@@ -149,9 +149,9 @@ Thread-safe builds define `HTILS_THREAD_SAFE` and use the `-threadsafe`
 profiles:
 
 ```
-conjure build -p htils-release-threadsafe
-conjure build -p htils-release-static-threadsafe
-conjure build -p htils-debug-threadsafe
+conjure as htils-release-threadsafe build
+conjure as htils-release-static-threadsafe build
+conjure as htils-debug-threadsafe build
 ```
 
 Platform-specific profiles mirror these for MSVC (`htils-*-msvc*`), macOS
@@ -168,7 +168,9 @@ With Nix, `nix build .#htils-debug` and
 `nix build .#htils-debug-threadsafe` build and run the matching test suite, and
 `nix develop` opens the dev shell.
 
-The documentation site is generated with `doxygen` into `./doc/html`.
+The documentation is generated with `bash scripts/gen-docs.sh`: Doxygen writes
+the HTML site into `./doc/html`, and Pandoc converts the DocBook XML into the
+Markdown API pages under `./docs/api`.
 
 ## Todos
 

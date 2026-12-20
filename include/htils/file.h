@@ -54,9 +54,13 @@ u64 file_size_stream(FILE *stream);
 /**
  * @brief Gets the size of a file at @c path.
  *
- * @details Opens the file and defers to \ref file_size_stream().
+ * @details Opens the file with `fopen()` and defers to
+ * \ref file_size_stream(). Terminates the program with `exit(1)` through
+ * \ref htils_assert() when the file cannot be opened.
  *
- * @pre @c path must be valid and cannot be `null`.
+ * @pre
+ * - @c path must be valid and cannot be `null`.
+ * - @c path must not be empty.
  *
  * @param path The path to the file to get the size of.
  *
@@ -73,21 +77,28 @@ u64 file_size(const string *path);
 /**
  * @brief Reads the contents of a file from @c stream into a \ref string.
  *
- * @details Reads @c stream to EOF with `fread()` and returns the bytes as a
- * \ref string, with the byte count in its @c len.
+ * @details Gets the file size with \ref file_size_stream(), allocates a
+ * \ref string of that many bytes, and reads it with `fread()`. Because the
+ * size is the size of the whole file, @c stream must be positioned at offset
+ * 0; reading from any later offset gets fewer bytes than expected.
+ *
+ * @note An incomplete read, such as when @c stream is not at offset 0 or
+ * `fstat()` does not reflect the readable data, terminates the program with
+ * `exit(1)` through \ref htils_assert().
  *
  * @pre
  * - @c arena and @c stream must be valid and cannot be `null`.
  * - @c stream should be open with `"rb"`.
+ * - @c stream must be positioned at offset 0.
  *
  * @param arena The arena to allocate the contents from.
  * @param stream The file stream to read from.
  *
  * @return A \ref string containing the contents of the file, or `null` when
- * the stream has no bytes.
+ * the file size is 0.
  *
- * @see <a href="https://en.cppreference.com/w/c/io/fread"
- * target="_blank">fread()</a>
+ * @see \ref file_size_stream(), <a
+ * href="https://en.cppreference.com/w/c/io/fread" target="_blank">fread()</a>
  */
 string *read_file_from_stream(arena_t *arena, FILE *stream);
 
@@ -98,9 +109,13 @@ string *read_file_from_stream(arena_t *arena, FILE *stream);
 /**
  * @brief Reads the contents of a file at @c path into a \ref string.
  *
- * @details Opens the file and defers to \ref read_file_from_stream().
+ * @details Opens the file with `fopen()` and defers to
+ * \ref read_file_from_stream(). Terminates the program with `exit(1)`
+ * through \ref htils_assert() when the file cannot be opened.
  *
- * @pre @c arena and @c path must be valid and cannot be `null`.
+ * @pre
+ * - @c arena and @c path must be valid and cannot be `null`.
+ * - @c path must not be empty.
  *
  * @param arena The arena to allocate the contents from.
  * @param path The path to the file to read.
@@ -120,7 +135,8 @@ string *read_file(arena_t *arena, const string *path);
  * @brief Reads @c bytes from @c stream into a \ref string.
  *
  * @details Allocates a block of @c bytes from @c arena and reads exactly
- * @c bytes into it with `fread()`; aborts when the read is incomplete.
+ * @c bytes into it with `fread()`; terminates the program with `exit(1)`
+ * through \ref htils_assert() when the read is incomplete.
  *
  * @pre
  * - @c arena and @c stream must be valid and cannot be `null`.
@@ -147,10 +163,13 @@ string *read_file_from_stream_bytes(arena_t *arena, FILE *stream,
 /**
  * @brief Reads @c bytes from the file at @c path into a \ref string.
  *
- * @details Opens the file and defers to \ref read_file_from_stream_bytes().
+ * @details Opens the file with `fopen()` and defers to
+ * \ref read_file_from_stream_bytes(). Terminates the program with `exit(1)`
+ * through \ref htils_assert() when the file cannot be opened.
  *
  * @pre
  * - @c arena and @c path must be valid and cannot be `null`.
+ * - @c path must not be empty.
  * - The file must contain at least @c bytes.
  * - @c bytes must be greater than 0.
  *
@@ -171,8 +190,9 @@ string *read_file_bytes(arena_t *arena, const string *path, const u64 bytes);
 /**
  * @brief Writes @c contents to @c stream.
  *
- * @details Writes the @c len bytes of @c contents with `fwrite()`; aborts when
- * the write is incomplete.
+ * @details Writes the @c len bytes of @c contents with `fwrite()`; terminates
+ * the program with `exit(1)` through \ref htils_assert() when the write is
+ * incomplete.
  *
  * @pre
  * - @c stream and @c contents must be valid and cannot be `null`.
@@ -196,10 +216,13 @@ u64 write_to_file_stream(FILE *stream, const string *contents);
 /**
  * @brief Writes @c contents to the file at @c path.
  *
- * @details Opens the file and defers to \ref write_to_file_stream().
+ * @details Opens the file with `fopen()` and defers to
+ * \ref write_to_file_stream(). Terminates the program with `exit(1)` through
+ * \ref htils_assert() when the file cannot be opened.
  *
  * @pre
  * - @c path and @c contents must be valid and cannot be `null`.
+ * - @c path must not be empty.
  * - @c contents must not be empty.
  *
  * @param path The path to the file to write to.
@@ -218,8 +241,9 @@ u64 write_to_file(const string *path, const string *contents);
 /**
  * @brief Writes @c bytes from @c contents to @c stream.
  *
- * @details Writes @c bytes from @c contents with `fwrite()`; aborts when the
- * write is incomplete.
+ * @details Writes @c bytes from @c contents with `fwrite()`; terminates the
+ * program with `exit(1)` through \ref htils_assert() when the write is
+ * incomplete.
  *
  * @pre
  * - @c stream and @c contents must be valid and cannot be `null`.
@@ -247,10 +271,13 @@ u64 write_to_file_stream_bytes(FILE *stream, const string *contents,
 /**
  * @brief Writes @c bytes from @c contents to the file at @c path.
  *
- * @details Opens the file and defers to \ref write_to_file_stream_bytes().
+ * @details Opens the file with `fopen()` and defers to
+ * \ref write_to_file_stream_bytes(). Terminates the program with `exit(1)`
+ * through \ref htils_assert() when the file cannot be opened.
  *
  * @pre
  * - @c path and @c contents must be valid and cannot be `null`.
+ * - @c path must not be empty.
  * - @c contents must not be empty.
  * - @c contents must contain at least @c bytes.
  * - @c bytes must be greater than 0.

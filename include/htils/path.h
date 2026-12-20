@@ -87,7 +87,8 @@ string *path_dirname(arena_t *arena, const string *path);
  * @brief Gets the extension of @c path.
  *
  * @details Finds the last `.` in the final component and copies it and the text
- * after it into a new \ref string.
+ * after it into a new \ref string. A dot at the start or end of the component
+ * does not count, so `.bashrc` and `foo.` have no extension.
  *
  * @pre @c arena and @c path must be valid and cannot be `null`; @c path must
  * also be non-empty.
@@ -95,8 +96,8 @@ string *path_dirname(arena_t *arena, const string *path);
  * @param arena The arena to allocate from.
  * @param path The path to get the extension of.
  *
- * @return The extension of @c path including the dot, or `null` if it has
- * none.
+ * @return The extension of @c path including the dot, or `null` when the final
+ * component has no dot or its last dot is the first or last byte.
  *
  * @see \ref arena_alloc().
  */
@@ -109,9 +110,10 @@ string *path_extension(arena_t *arena, const string *path);
 /**
  * @brief Gets the stem of @c path.
  *
- * @details Trims @c path to its stem: the basename without the final
- * extension, via pointer arithmetic, allocating the result with \ref
- * arena_alloc().
+ * @details Trims trailing separators, takes the final component, and removes
+ * the last `.` and the text after it, allocating the result with \ref
+ * arena_alloc(). A leading dot is kept, while a trailing dot is stripped:
+ * `.bashrc` stays `.bashrc`, and `foo.` becomes `foo`.
  *
  * @pre @c arena and @c path must be valid and cannot be `null`; @c path must
  * also be non-empty.
@@ -119,7 +121,8 @@ string *path_extension(arena_t *arena, const string *path);
  * @param arena The arena to allocate from.
  * @param path The path to get the stem of.
  *
- * @return The stem of the path, or `null` if it has no stem.
+ * @return The stem of the path, or `null` when the final component is empty,
+ * such as a root or a path made only of separators.
  */
 string *path_stem(arena_t *arena, const string *path);
 
@@ -155,7 +158,9 @@ string *path_join(arena_t *arena, const string *first, const string *second);
  * @details Removes repeated separators and `.` components, folds `..` into the
  * previous component, keeps the root, and drops a trailing separator unless the
  * result is the root itself. The root is `/` or `//` for a POSIX path, `C:` or
- * `C:/` for a drive path, and `\\server\share` for a UNC path. A relative path
+ * `C:/` for a drive path, and a leading pair of separators (`\\` on Windows).
+ * A UNC `\\server\share` prefix is not treated as a single root: `server` and
+ * `share` are ordinary components, so `..` can fold them. A relative path
  * that folds to nothing becomes `"."`. Separators are written as the
  * platform's native one: `/` on Linux and macOS, `\` on Windows.
  *
@@ -195,7 +200,7 @@ string *path_normalize(arena_t *arena, const string *path);
  */
 typedef struct dir_entry {
   string *name; /**< The entry name, with no path prefix. */
-  b32 is_dir;   /**< True when the entry is a directory. */
+  b32 is_dir; /**< True for real directories, not symlinks or reparse points. */
 } dir_entry_t;
 
 //

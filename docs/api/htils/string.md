@@ -19,6 +19,8 @@ Arena-owned strings with slicing and manipulation helpers.
 
 - \#define HTILS_STR(base)
 
+  Creates a string from a C-string using the local `arena`.
+
 ## Typedefs
 
 - typedef struct \_string string
@@ -133,13 +135,39 @@ Arena-owned strings with slicing and manipulation helpers.
 
 `#define HTILS_STR( base)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     string_from_cstr(arena, base)
+
+Creates a string from a C-string using the local `arena`.
+
+Expands to `string_from_cstr(arena, base)`, so a variable named `arena` of type arena_t must be in scope at the expansion point.
+
+``` c
+arena_t *arena = arena_new(MiB(1), KiB(64));
+string *greeting = HTILS_STR("hello");
+
+printf("%" print_string "\n", print_string_arg(greeting));
+arena_free(arena);
+```
+
+**Precondition**
+
+`base` must be valid and cannot be `null`, and must not be empty.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| base | The C-string literal or `cstr` to convert. |
+
+**Returns**
+
+A pointer to the new string.
+
+**See also**
+
+string_from_cstr()
 
 ### print_string
 
@@ -151,11 +179,7 @@ Helper macro for printing strings.
 
 `#define print_string_arg( string)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     (int)(string)->len, (cstr *)(string)->base
 
@@ -187,59 +211,27 @@ Concatenates `src` to `dest`.
 
 Allocates a buffer for the whole of `dest` plus `src`, copies both in, and updates `dest` in place to point at it. The previous buffer is left to the arena.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena`, `dest`, and `src` must be valid and cannot be `null`.
 
 - `dest` and `src` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                            |
-|-------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the new string from. |
 | dest  | The string to append to.                   |
 | src   | The string to concatenate to `dest`.       |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The length of the new string for verification purposes.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string, arena, arena_alloc()
-
-</div>
 
 ### string_concatb()
 
@@ -249,62 +241,38 @@ Concatenates `len` bytes of `src` to `dest`.
 
 Like string_concat(), but appends only the first `len` bytes of `src`.
 
-<div class="formalpara">
+``` c
+string *dest = string_from_cstr(arena, "hello");
+string *src = string_from_cstr(arena, "world");
 
-<div class="title">
+string_concatb(arena, dest, src, 3);
+// dest is "hellowor"
+```
 
-Precondition
-
-</div>
+**Precondition**
 
 - `arena`, `dest`, and `src` must be valid and cannot be `null`.
 
 - `dest` and `src` must not be empty.
 
-- `len` must be greater than 0.
+- `len` must be greater than 0 and no greater than `src->len`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                            |
-|-------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the new string from. |
 | dest  | The string to append to.                   |
 | src   | The string to concatenate to `dest`.       |
 | len   | The number of bytes to concatenate.        |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The length of the new string for verification purposes.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string, arena, arena_alloc()
-
-</div>
 
 ### string_concatf()
 
@@ -314,60 +282,28 @@ Concatenates a formatted cstr to a string.
 
 Formats `fmt` with the variadic arguments using vsnprintf(), then appends the result to `dest`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena`, `dest`, and `fmt` must be valid and cannot be `null`.
 
 - `dest` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                            |
-|-------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the new string from. |
 | dest  | The string to append to.                   |
 | fmt   | The format cstr to append to `dest`.       |
 | ...   | The variadic arguments for `fmt`.          |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The length of the new string for verification purposes.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string, arena, arena_alloc()
-
-</div>
 
 ### string_dup()
 
@@ -377,58 +313,26 @@ Duplicates `from` to a new string.
 
 Allocates a new string with string_new(), and copies the contents to it.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `from` must be valid and cannot be `null`.
 
 - `from` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                             |
-|-------|-----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from. |
 | from  | The string to duplicate.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the new string.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_new()
-
-</div>
 
 ### string_dup_to_cstr()
 
@@ -441,58 +345,26 @@ Allocates `from->len` plus one byte in `arena`, copies the contents into it, and
 > [!NOTE]
 > The buffer is arena-owned and is never freed individually. Prefer it over string_to_cstr() whenever the string may be a string_slice.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `from` must be valid and cannot be `null`.
 
 - `from` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                             |
-|-------|-----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from. |
 | from  | The string to copy.         |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the null-terminated copy.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_to_cstr(), string_dup()
-
-</div>
 
 ### string_find_sstr()
 
@@ -502,46 +374,22 @@ Finds the first occurrence of a string in another string.
 
 Scans `haystack` for the whole of `needle`, and returns -1 when `needle` is longer than `haystack`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `haystack` and `needle` must be valid and cannot be `null`.
 
 - `haystack` and `needle` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                           |
-|----------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | haystack | The string to search in.  |
 | needle   | The string to search for. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The index of the first occurrence of `needle`, or -1 if it is not found.
-
-</div>
 
 ### string_findc()
 
@@ -551,13 +399,7 @@ Finds the first occurrence of a byte in a string.
 
 Scans `haystack` from the start for `needle`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `haystack` must be valid and cannot be `null`.
 
@@ -565,34 +407,16 @@ Precondition
 
 - `needle` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                          |
-|----------|--------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | haystack | The string to search in. |
 | needle   | The byte to search for.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The index of the first occurrence of `needle`, or -1 if it is not found.
-
-</div>
 
 ### string_from_cstr()
 
@@ -602,58 +426,34 @@ Creates a string from a C-string.
 
 Copies `base` into a new string, measuring it with strlen().
 
-<div class="formalpara">
+``` c
+arena_t *arena = arena_new(GiB(1), MiB(1));
+string *greeting = string_from_cstr(arena, "hello");
+string_concat(arena, greeting, string_from_cstr(arena, " world"));
+printf("%" print_string "\n", print_string_arg(greeting));
+arena_free(arena);
+```
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `base` must be valid and cannot be `null`.
 
 - `base` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                         |
-|-------|-----------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.             |
 | base  | The C-string to create the string from. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the new string.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_new(), strlen().
-
-</div>
 
 ### string_join()
 
@@ -663,13 +463,7 @@ Joins a dynamic array of string with a separator.
 
 Measures `parts` and `sep` once, allocates the result with string_new(), then copies each part with `sep` in between.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
@@ -677,47 +471,21 @@ Precondition
 
 - `parts` must have at least one element, and every element and `sep` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                                          |
-|-------|----------------------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the new string from.               |
 | parts | The string pointers to join, as built by string_split(). |
 | sep   | The separator between parts.                             |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The joined string.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_split(), string_concat()
-
-</div>
 
 ### string_new()
 
@@ -730,58 +498,26 @@ Allocates a string header and its backing buffer with arena_alloc(). The content
 > [!NOTE]
 > Reserves one spare byte at `base`\[len\] for string_to_cstr().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `len` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                             |
-|-------|-----------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from. |
 | len   | The length for the string.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the new string.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_alloc()
-
-</div>
 
 ### string_replace()
 
@@ -794,60 +530,28 @@ Counts the matches, allocates the final buffer once, and copies the untouched sp
 > [!NOTE]
 > A string cannot be empty, so `to` cannot be used to delete text.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `str` must be valid and cannot be `null`.
 
 - `str`, `from`, and `to` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                            |
-|-------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the new buffer from. |
 | str   | The string to rewrite in place.            |
 | from  | The string to look for.                    |
 | to    | The string to put in its place.            |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The new length of `str`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_concat(), string_find_sstr()
-
-</div>
 
 ### string_slice_from_cstr()
 
@@ -857,46 +561,22 @@ Creates a string_slice from a C-string.
 
 Wraps `base` and `len` as a value instead of a pointer, so no arena allocation is needed.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `base` must be valid and cannot be `null`.
 
 - `len` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                               |
-|------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | base | The C-string to create the string_slice from. |
 | len  | The length of the C-string.                   |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A string_slice.
-
-</div>
 
 ### string_slice_from_string()
 
@@ -906,43 +586,19 @@ Creates a string_slice from a string.
 
 Wraps the `base` and `len` of `str` as a value instead of a pointer, so no arena allocation is needed.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `str` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                                             |
-|-----|---------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to create the string_slice from. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A string_slice.
-
-</div>
 
 ### string_split()
 
@@ -950,52 +606,43 @@ A string_slice.
 
 Splits a string by a delimiter.
 
-Splits `src` on every `delim` byte and stores each piece in `darray` as a string. Runs of delimiters are skipped, so empty pieces are never stored.
+Splits `src` on every `delim` byte and appends each non-empty piece to `*darray` as a new string allocated from `arena`. Runs of delimiters are skipped, so empty pieces are never stored; existing elements of `*darray` are kept.
 
-<div class="formalpara">
+``` c
+string **parts = {0};
+da_new(arena, parts, 4);
 
-<div class="title">
+string *line = string_from_cstr(arena, "one,two,,three");
+u64 count = string_split(line, ',', &parts, arena);
+// count == 3, da_len(parts) == 3, parts[2] is "three"
+```
 
-Precondition
-
-</div>
+**Precondition**
 
 - `src`, `darray`, and `arena` must be valid and cannot be `null`.
+
+- `*darray` must be non-null and initialized with da_new().
 
 - `src` must not be empty.
 
 - `delim` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
+| Parameter | Description |
+|-----------|-------------|
+| src | The string to split. |
+| delim | The delimiter to split by. |
+| darray | Pointer to the initialized dynamic array to append the split string to. |
+| arena | The arena to allocate the split pieces and array growth from. |
 
-<div class="title">
+**Returns**
 
-Parameters
+The number of new string elements appended to `*darray`, not the array's total length.
 
-</div>
+**See also**
 
-|        |                                                 |
-|--------|-------------------------------------------------|
-| src    | The string to split.                            |
-| delim  | The delimiter to split by.                      |
-| darray | The dynamic array to store the split string in. |
-| arena  | The arena to allocate the dynamic array from.   |
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
-
-The number of string stored in `darray`.
-
-</div>
+da_new(), da_append(), string_join()
 
 ### string_to_cstr()
 
@@ -1008,57 +655,25 @@ Casts `str's` base and writes `'\0'` at `str->len` first.
 > [!NOTE]
 > Null-terminates in place, writing to the string's buffer. A string_slice must have a spare byte at `len` (a full string does). Use string_dup_to_cstr() when the string may be a slice.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `str` must be valid and cannot be `null`.
 
 - `str` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                        |
-|-----|------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to convert. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the cstr.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string, cstr, string_dup_to_cstr()
-
-</div>
 
 ### string_to_lower()
 
@@ -1068,43 +683,19 @@ Converts the ASCII letters of a string to lower case.
 
 Changes only `A`-`Z`, in place. Bytes at or above 128 are left alone, and no locale is consulted.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `str` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                        |
-|-----|------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to convert. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_to_upper()
-
-</div>
 
 ### string_to_upper()
 
@@ -1114,43 +705,19 @@ Converts the ASCII letters of a string to upper case.
 
 Changes only `a`-`z`, in place. Bytes at or above 128 are left alone, and no locale is consulted.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `str` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                        |
-|-----|------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to convert. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string_to_lower()
-
-</div>
 
 ### string_trim()
 
@@ -1160,33 +727,26 @@ Trims whitespace from the start and end of a string.
 
 Moves `str's` base forward past leading whitespace, then shortens `len` past trailing whitespace.
 
-<div class="formalpara">
+> [!NOTE]
+> If `str` is all whitespace, `len` becomes 0 and `base` points one past the original end.
 
-<div class="title">
+``` c
+string *s = string_from_cstr(arena, "  hi ");
+string_trim(s);
+// s is "hi", len == 2
+```
 
-Precondition
-
-</div>
+**Precondition**
 
 - `str` must be valid and cannot be `null`.
 
 - `str` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                     |
-|-----|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to trim. |
-
-</div>
 
 ### string_trim_left()
 
@@ -1196,33 +756,20 @@ Trims whitespace from the start of a string.
 
 Moves `str's` base forward past leading whitespace and shortens `len` by the same amount.
 
-<div class="formalpara">
+> [!NOTE]
+> If `str` is all whitespace, `len` becomes 0 and `base` points one past the original end.
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `str` must be valid and cannot be `null`.
 
 - `str` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                     |
-|-----|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to trim. |
-
-</div>
 
 ### string_trim_right()
 
@@ -1232,33 +779,20 @@ Trims whitespace from the end of a string.
 
 Shortens `str's` len past trailing whitespace.
 
-<div class="formalpara">
+> [!NOTE]
+> If `str` is all whitespace, `len` becomes 0; `base` is unchanged.
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `str` must be valid and cannot be `null`.
 
 - `str` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|     |                     |
-|-----|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | str | The string to trim. |
-
-</div>
 
 ### stringcmp()
 
@@ -1268,58 +802,26 @@ Compares two string for equality.
 
 Compares their lengths and bases with memcmp().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `first` and `second` must be valid and cannot be `null`.
 
 - `first` and `second` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                               |
-|--------|-------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | first  | The first string to compare.  |
 | second | The second string to compare. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True if equal, false if not.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 string, memcmp()
-
-</div>
 
 ### stringcmpb()
 
@@ -1329,49 +831,37 @@ Compares `len` bytes of each string.
 
 Compares the first `len` bytes of `first` and `second` to check if they are equal.
 
-<div class="formalpara">
+``` c
+string *a = string_from_cstr(arena, "hello");
+string *b = string_from_cstr(arena, "help");
 
-<div class="title">
+stringcmpb(a, b, 3); // true, "hel" vs "hel"
+stringcmpb(a, b, 4); // false, "hell" vs "help"
+```
 
-Precondition
-
-</div>
+**Precondition**
 
 - `first` and `second` must be valid and cannot be `null`.
 
 - `first` and `second` must not be empty.
 
-- `len` must be greater than 0.
+- `len` must be greater than 0 and no greater than the shorter of `first->len` and `second->len`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                 |
-|--------|---------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | first  | The first string to compare.    |
 | second | The second string to compare.   |
 | len    | The number of bytes to compare. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 True if the bytes are equal, false if they are not.
 
-</div>
+**See also**
+
+stringcmp(), stringcmpl()
 
 ### stringcmpl()
 
@@ -1384,53 +874,22 @@ Compares byte by byte over the shorter length with memcmp(), then falls back to 
 > [!NOTE]
 > Unlike stringcmp(), this orders strings rather than testing equality, and it accepts empty strings.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `first` and `second` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                               |
-|--------|-------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | first  | The first string to compare.  |
 | second | The second string to compare. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A negative value when `first` sorts before `second`, zero when they are equal, and a positive value otherwise.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 stringcmp()
 
-</div>

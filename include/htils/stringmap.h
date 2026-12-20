@@ -128,8 +128,11 @@ stringmap_t *sm_new(arena_t *arena, const u64 capacity);
  * sm_insert() macro.
  *
  * @pre
- * - @c map, @c key, and @c value must be valid and cannot be `null`.
+ * - @c map and @c key must be valid and cannot be `null`.
  * - @c key must not be empty.
+ * - @c value must be a valid pointer to at least @c vsize bytes and cannot
+ *   be `null`.
+ * - @c vsize must be greater than 0.
  *
  * @param map The \ref stringmap to insert into.
  * @param key The key to insert.
@@ -145,7 +148,61 @@ stringmap_result_t __sm_insert(stringmap_t *map, const string *key,
 //
 //
 
+/**
+ * @brief Expands @c val to its pointer and pointed-to size.
+ *
+ * @details Expands to `(val), sizeof(*val)`, the final two arguments expected
+ * by \ref __sm_insert(). @c val must point to a complete object type; the
+ * stored value is a copy of that object, not the pointer itself.
+ *
+ * @pre @c val must be a valid pointer to a complete type and cannot be `null`.
+ *
+ * @param val The pointer whose value is copied.
+ *
+ * @see \ref sm_insert(), \ref __sm_insert().
+ */
 #define SM_VAL(val) (val), sizeof(*val)
+
+//
+//
+//
+
+/**
+ * @brief Inserts @c value into the \ref stringmap at @c key.
+ *
+ * @details Expands to `__sm_insert(map, key, SM_VAL(value))`, storing a copy of
+ * the object pointed to by @c value. The copy's size is `sizeof(*value)`, so
+ * @c value must point to a complete object type. An existing key is updated;
+ * a larger value gets a new arena allocation. The stored value is the object
+ * itself, and \ref sm_get() / \ref sm_foreach() expose a pointer to that
+ * stored copy, not the pointer passed in.
+ *
+ * @code{.c}
+ * arena_t *arena = arena_new(MiB(64), KiB(64));
+ * stringmap_t *map = sm_new(arena, 0);
+ *
+ * string *key = string_from_cstr(arena, "language");
+ * string *value = string_from_cstr(arena, "C");
+ *
+ * sm_insert(map, key, value);
+ * string *got = sm_get(map, key);
+ *
+ * printf("%" print_string "\n", print_string_arg(got));
+ * arena_free(arena);
+ * @endcode
+ *
+ * @pre
+ * - @c map, @c key, and @c value must be valid and cannot be `null`.
+ * - @c key must not be empty.
+ *
+ * @param map The \ref stringmap to insert into.
+ * @param key The key to insert.
+ * @param value A pointer to the value object to copy.
+ *
+ * @return \ref CREATED for a new key, or \ref UPDATED for an existing one.
+ *
+ * @see \ref sm_get(), \ref sm_foreach(), \ref SM_VAL().
+ */
 #define sm_insert(map, key, value) __sm_insert(map, key, SM_VAL(value))
 
 //

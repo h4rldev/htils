@@ -1,6 +1,6 @@
 # include/htils/atomic_types.h File Reference
 
-Atomic aliases of the basic integer types for thread-safe builds.
+Atomic aliases of the basic integer types.
 
     #include <stdatomic.h>
     #include <htils/basictypes.h>
@@ -31,7 +31,7 @@ Atomic aliases of the basic integer types for thread-safe builds.
 
 ## Detailed Description
 
-Atomic aliases of the basic integer types for thread-safe builds.
+Atomic aliases of the basic integer types.
 
 ## Typedef Documentation
 

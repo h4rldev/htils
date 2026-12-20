@@ -53,7 +53,7 @@ Keeps the current contents in `str` and the number of bytes its buffer can hold 
 The buffer belongs to the arena and is never freed, and a growth abandons the old buffer rather than moving it.
 
 > [!NOTE]
-> `str` is a valid string at every point, with `str->len` holding the bytes appended so far; pass it to anything that takes a string.
+> `str` is a valid string at every point, with `str->len` holding the bytes appended so far. It is empty after sb_new() and until the first append, and many functions that take a string assert non-empty input, so check `str->len` before passing it to them.
 
 ## Function Documentation
 
@@ -65,56 +65,24 @@ Appends a string to the builder.
 
 Copies `src` after the current contents, growing the buffer first when the remaining capacity is too small. Appending the builder's own `str` duplicates the current contents.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `builder` and `src` must be valid and cannot be `null`; `src` must also be non-empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                           |
-|---------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | builder | The builder to append to. |
 | src     | The string to append.     |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The new length of `builder->str`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sb_new(), string_concat().
-
-</div>
 
 ### sb_append_cstr()
 
@@ -122,58 +90,26 @@ sb_new(), string_concat().
 
 Appends a NUL-terminated string to the builder.
 
-Delegates to sb_append() with a view over `src`.
+Measures `src` with `strlen()`, grows the buffer when the current contents plus the new length do not fit, and copies `src` directly after the current contents.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `builder` and `src` must be valid and cannot be `null`; `src` must also be non-empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                           |
-|---------|---------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | builder | The builder to append to. |
 | src     | The C string to append.   |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The new length of `builder->str`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sb_append(), sb_appendf().
-
-</div>
 
 ### sb_appendf()
 
@@ -186,57 +122,25 @@ Measures the result with `vsnprintf(NULL, 0, ...)`, grows once when needed, then
 > [!NOTE]
 > An empty result, such as `"s"` with `""`, writes nothing and leaves the length unchanged.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `builder` and `fmt` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|         |                                   |
-|---------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | builder | The builder to append to.         |
 | fmt     | The `printf` style format string. |
 | ...     | The arguments for `fmt`.          |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The new length of `builder->str`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sb_append(), string_concatf().
-
-</div>
 
 ### sb_new()
 
@@ -246,53 +150,22 @@ Creates a new string builder.
 
 Allocates the builder and a first buffer of `cap` content bytes. The growth policy doubles the capacity from there, so `cap` should be a reasonable guess at the final size rather than `1`.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`, and `cap` must be greater than `0`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                        |
-|-------|----------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.            |
 | cap   | The initial capacity in content bytes. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A new string_builder_t with an empty non-`null` `str`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 sb_append(), sb_append_cstr(), sb_appendf().
 
-</div>

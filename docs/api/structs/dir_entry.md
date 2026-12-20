@@ -22,7 +22,7 @@ The name has no path prefix, and a separate flag carries the type, so a caller d
 
 `b32 dir_entry::is_dir`
 
-True when the entry is a directory.
+True for real directories, not symlinks or reparse points.
 
 ### name
 

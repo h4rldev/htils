@@ -25,9 +25,15 @@ Reserve-and-commit arena allocator that frees in bulk.
 
 - \#define KiB(bytes)
 
+  Converts kibibytes to bytes.
+
 - \#define MiB(bytes)
 
+  Converts mebibytes to bytes.
+
 - \#define GiB(bytes)
+
+  Converts gibibytes to bytes.
 
 - \#define arena_alloc(arena, type, size)
 
@@ -75,6 +81,8 @@ Reserve-and-commit arena allocator that frees in bulk.
 
 - void arena_dealloc_to (arena_t \*arena, u64 pos)
 
+  Sets the arena position to `pos`.
+
 - void arena_clear (arena_t \*arena)
 
   Clears the arena.
@@ -105,11 +113,7 @@ Reserve-and-commit arena allocator that frees in bulk.
 
 `#define arena_alloc( arena, type, size)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     __arena_alloc(arena, sizeof(type) * size);
 
@@ -123,69 +127,33 @@ float *positions = arena_alloc(arena, float, 1024);
 // 1024 floats, owned by the arena until arena_free()
 ```
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `type` must be a valid type and `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                               |
-|-------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.                   |
 | type  | The type of the chunk to allocate.            |
 | size  | The number of elements of `type` to allocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the allocated chunk.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 \_\_arena_alloc()
-
-</div>
 
 ### arena_alloc_zeroed
 
 `#define arena_alloc_zeroed( arena, type, size)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     __arena_alloc_zeroed(arena, sizeof(type) * size);
 
@@ -200,69 +168,33 @@ i32 *zeros = arena_alloc_zeroed(arena, i32, 16);
 // 16 i32s, all zero
 ```
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `type` must be a valid type and `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                            |
-|-------|--------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.                |
 | type  | The type of the chunk to allocate.         |
 | size  | The number of `type` elements to allocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the allocated chunk.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 \_\_arena_alloc_zeroed()
-
-</div>
 
 ### arena_dealloc
 
 `#define arena_dealloc( arena, type, size)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     __arena_dealloc(arena, sizeof(type) * size);
 
@@ -278,83 +210,89 @@ arena_dealloc(arena, i32, 16);
 // The next allocation reuses the same bytes.
 ```
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `type` must be a valid type and `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                              |
-|-------|----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to deallocate from.                |
 | type  | The type of the chunk to deallocate.         |
 | size  | The number of `type` elements to deallocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 \_\_arena_dealloc()
-
-</div>
 
 ### GiB
 
 `#define GiB( bytes)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((u64)bytes << 30)
+
+Converts gibibytes to bytes.
+
+Expands to `((u64)bytes << 30)`, so the result is a u64.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| bytes | The number of gibibytes. |
+
+**Returns**
+
+The size in bytes as a u64.
 
 ### KiB
 
 `#define KiB( bytes)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((u64)bytes << 10)
+
+Converts kibibytes to bytes.
+
+Expands to `((u64)bytes << 10)`, so the result is a u64.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| bytes | The number of kibibytes. |
+
+**Returns**
+
+The size in bytes as a u64.
 
 ### MiB
 
 `#define MiB( bytes)`
 
-<div data-wrapper="1" role="strong">
-
-Value:
-
-</div>
+**Value:**
 
     ((u64)bytes << 20)
+
+Converts mebibytes to bytes.
+
+Expands to `((u64)bytes << 20)`, so the result is a u64.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| bytes | The number of mebibytes. |
+
+**Returns**
+
+The size in bytes as a u64.
 
 ## Typedef Documentation
 
@@ -383,58 +321,26 @@ Advances the position and returns a `size-byte` chunk from the committed region,
 > [!NOTE]
 > This function is not meant to be run directly, and is called by the arena_alloc() macro.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                    |
-|-------|------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.        |
 | size  | The size of the chunk to allocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the allocated chunk.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_alloc()
-
-</div>
 
 ### \_\_arena_alloc_zeroed()
 
@@ -447,58 +353,26 @@ Like \_\_arena_alloc(), with the returned chunk zeroed.
 > [!NOTE]
 > This function is not meant to be run directly, and is called by the arena_alloc_zeroed() macro.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                    |
-|-------|------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate from.        |
 | size  | The size of the chunk to allocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the allocated chunk.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_alloc_zeroed()
-
-</div>
 
 ### \_\_arena_dealloc()
 
@@ -511,46 +385,22 @@ Moves the position back by `size`, so the freed tail can be reused by later allo
 > [!NOTE]
 > This function is not meant to be run directly, and is called by the arena_dealloc() macro.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` must be valid and cannot be `null`.
 
 - `size` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                      |
-|-------|--------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to deallocate from.        |
 | size  | The size of the chunk to deallocate. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_dealloc()
-
-</div>
 
 ### arena_clear()
 
@@ -558,49 +408,47 @@ arena_dealloc()
 
 Clears the arena.
 
-Resets the position to the base with arena_dealloc_to(), then decommits everything past the initial commit, returning it to the OS. The initial `commit_size` region stays committed.
+Resets the position to the base with arena_dealloc_to(), then decommits everything past the initial commit. On Linux this returns the pages to the OS immediately with `MADV_DONTNEED`; on macOS it uses `MADV_FREE`, so the kernel may reclaim them lazily.
 
-<div class="formalpara">
+> [!NOTE]
+> On macOS the decommitted region is not guaranteed to be zeroed when later reallocated, because `MADV_FREE` only hints that the pages may be reclaimed.
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                     |
-|-------|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to clear. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_dealloc_to()
-
-</div>
 
 ### arena_dealloc_to()
 
 `void arena_dealloc_to (arena_t * arena, u64 pos)`
+
+Sets the arena position to `pos`.
+
+Moves the position back to `pos`, freeing everything allocated after it. Pass a position previously observed in `arena->pos`, or 0 to rewind to the arena's base. A `pos` at or above the current position leaves the arena unchanged. This is what temp_arena_free() and arena_clear() are built on.
+
+**Precondition**
+
+`arena` must be valid and cannot be `null`.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| arena | The arena to deallocate from.  |
+| pos   | The position to deallocate to. |
+
+**See also**
+
+\_\_arena_dealloc()
 
 ### arena_free()
 
@@ -610,43 +458,19 @@ Frees an arena.
 
 Frees an arena using munmap() or VirtualFree(), depending on the system. This is rarely needed because the kernel usually frees these pages for you, but it is useful if you use multiple arenas.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                    |
-|-------|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to free. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 munmap(), VirtualFree()
-
-</div>
 
 ### arena_get_stats()
 
@@ -656,55 +480,23 @@ Reads an arena's memory usage.
 
 `peak` is monotonic: it is not lowered by \_\_arena_dealloc() or arena_clear(), and it is not reset by anything.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                    |
-|-------|--------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to read. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The usage snapshot.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_print_stats()
-
-</div>
 
 ### arena_new()
 
@@ -712,60 +504,30 @@ arena_print_stats()
 
 Creates a new arena.
 
-Reserves `reserve_size` bytes of virtual address space (plus the arena header) and commits the first `commit_size` bytes. Later allocations commit further `commit_size` chunks as needed, up to the reserve. Backed by mmap() or VirtualAlloc(), depending on the system.
+Reserves `reserve_size` bytes of virtual address space (plus the arena header) and commits the first `commit_size` bytes; both sizes are rounded up to the system page size. Later allocations commit further `commit_size` chunks as needed, up to the reserve. Invalid sizes, a failed reserve, or a failed commit terminate the process through htils_assert().
 
-<div class="formalpara">
+Backed by mmap() or VirtualAlloc(), depending on the system.
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `reserve_size` must be greater than 0.
 
 - `commit_size` must be greater than 0 and less than `reserve_size`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|              |                                   |
-|--------------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | reserve_size | The size of the arena to reserve. |
 | commit_size  | The size of the arena to commit.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A pointer to the new arena.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 mmap(), VirtualAlloc(), arena_free()
-
-</div>
 
 ### arena_print_stats()
 
@@ -775,43 +537,19 @@ Prints an arena's memory usage to `stderr`.
 
 Writes one line naming the reserved, committed, used, and peak sizes in bytes.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                     |
-|-------|---------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to print. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 arena_get_stats()
-
-</div>
 
 ### temp_arena_free()
 
@@ -821,43 +559,19 @@ Frees a temp_arena.
 
 Moves the arena back to the position captured by temp_arena_new().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `temp` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                         |
-|------|-------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | temp | The temp_arena to free. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 temp_arena_new()
-
-</div>
 
 ### temp_arena_new()
 
@@ -867,52 +581,21 @@ Creates a new temp_arena.
 
 Snapshots the arena's current position, to be restored by temp_arena_free().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `arena` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                               |
-|-------|-----------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to create the temporary arena from. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The new temp_arena.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 temp_arena_free()
 
-</div>

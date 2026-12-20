@@ -16,17 +16,9 @@ A two component vector of `f32`.
 
 Used for 2D positions, sizes, and directions. Passed by value: the type is two floats and copying it is cheaper than passing a pointer.
 
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 vec3, vec4
-
-</div>
 
 ## Field Documentation
 

@@ -123,24 +123,64 @@ void cli_add(htils_cli_t *cli, const string *name, const string *desc,
  * @brief Parses the next cli argument.
  *
  * @details Call it in a `while` loop and switch on the returned character: the
- * matched argument's code, '?' for an unknown argument, ':' when a required
- * argument was missing, or ';' when an argument unexpectedly needs one.
+ * matched option's first letter, '?' for an unknown option, ':' when a required
+ * argument is missing, or ';' when an argument is attached to an option in a
+ * form it does not accept. Returns `-1` when parsing ends.
  *
- * A long argument and a whole short argument are matched first, so the
+ * A long option is `--name` when it takes no argument and `--name=value` when
+ * it does; `--name value` is not accepted for long options. A short option that
+ * takes an argument consumes the next argv entry (`-o value`), and a value
+ * attached to it (`-ovalue`) returns ';'. Long flags with `=value` also return
+ * ';'. On a match, @c cli->optarg holds the option's argument when it has one;
+ * on '?', ':', or ';', @c cli->optopt holds the offending option letter (the
+ * first letter after `--` for a long option).
+ *
+ * A long option and a whole short argument are matched first, so the
  * multi-letter short that \ref cli_add() generates (for example `-ot`) is
- * accepted, and only then is a short argument read letter by letter, so `-abc`
+ * accepted; only then is a short argument read letter by letter, so `-abc`
  * still bundles three single-letter options. A multi-letter short cannot be
  * bundled with anything else.
  *
- * `-h` and `--help` print the usage through \ref htils_cli_t::usage and end
- * parsing with `-1`, unless the cli already has an option that claims `h`.
+ * `-h` and `--help` print the usage through \ref htils_cli_t::usage and return
+ * `-1`, unless an option's name starts with `h`. `--` consumes the marker and
+ * ends parsing with `-1`; so does the first non-option argument (including a
+ * lone `-`), which is left at `cli->argv[cli->optidx]` for the caller.
+ *
+ * @code{.c}
+ * i16 opt;
+ * while ((opt = parse_cli(cli)) != -1) {
+ *   switch (opt) {
+ *   case 'o': // output-file
+ *     printf("output: %s\n", cli->optarg);
+ *     break;
+ *
+ *   case '?':
+ *     fprintf(stderr, "unknown option\n");
+ *     return 1;
+ *
+ *   case ':':
+ *     fprintf(stderr, "missing argument for option %c\n", (char)cli->optopt);
+ *     return 1;
+ *
+ *   case ';':
+ *     fprintf(stderr, "unexpected argument for option %c\n",
+ * (char)cli->optopt);
+ *     return 1;
+ *
+ *   default:
+ *     printf("option %c\n", (char)opt);
+ *     break;
+ *   }
+ * }
+ * @endcode
  *
  * @pre @c cli must be valid and cannot be `null`.
  *
  * @param cli The cli to parse.
  *
- * @return The matched argument, '?', ':', ';', or `-1` at the end of the
- * arguments and after `--help`.
+ * @return The matched option's first letter, '?', ':', ';', or `-1` at the end
+ * of the arguments, after `--help`, after `--`, or at the first positional
+ * argument.
  */
 i16 parse_cli(htils_cli_t *cli);
 

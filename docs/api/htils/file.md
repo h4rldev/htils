@@ -62,57 +62,27 @@ File reading, writing, and size helpers.
 
 Gets the size of a file at `path`.
 
-Opens the file and defers to file_size_stream().
+Opens the file with `fopen()` and defers to file_size_stream(). Terminates the program with `exit(1)` through htils_assert() when the file cannot be opened.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
+- `path` must be valid and cannot be `null`.
 
-Precondition
+- `path` must not be empty.
 
-</div>
+**Parameters**
 
-`path` must be valid and cannot be `null`.
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|      |                                          |
-|------|------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | path | The path to the file to get the size of. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The size of the file in bytes.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 file_size_stream()
-
-</div>
 
 ### file_size_stream()
 
@@ -128,55 +98,23 @@ Reads the size with `fstat()`, after converting `stream` into a file descriptor 
 
 - Windows: \_fstati64() and \_fileno().
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 `stream` must be valid and cannot be `null`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                     |
-|--------|-------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | stream | The file stream to get the size of. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The size of the file in bytes.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 fstat(), fileno(), \_fstati64(), \_fileno().
-
-</div>
 
 ### read_file()
 
@@ -184,58 +122,28 @@ fstat(), fileno(), \_fstati64(), \_fileno().
 
 Reads the contents of a file at `path` into a string.
 
-Opens the file and defers to read_file_from_stream().
+Opens the file with `fopen()` and defers to read_file_from_stream(). Terminates the program with `exit(1)` through htils_assert() when the file cannot be opened.
 
-<div class="formalpara">
+**Precondition**
 
-<div class="title">
+- `arena` and `path` must be valid and cannot be `null`.
 
-Precondition
+- `path` must not be empty.
 
-</div>
+**Parameters**
 
-`arena` and `path` must be valid and cannot be `null`.
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                          |
-|-------|------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the contents from. |
 | path  | The path to the file to read.            |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A string containing the contents of the file, or `null` when the file is empty.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 read_file_from_stream()
-
-</div>
 
 ### read_file_bytes()
 
@@ -243,63 +151,33 @@ read_file_from_stream()
 
 Reads `bytes` from the file at `path` into a string.
 
-Opens the file and defers to read_file_from_stream_bytes().
+Opens the file with `fopen()` and defers to read_file_from_stream_bytes(). Terminates the program with `exit(1)` through htils_assert() when the file cannot be opened.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `path` must be valid and cannot be `null`.
+
+- `path` must not be empty.
 
 - The file must contain at least `bytes`.
 
 - `bytes` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|       |                                          |
-|-------|------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena | The arena to allocate the contents from. |
 | path  | The path to the file to read.            |
 | bytes | The number of bytes to read.             |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A string containing exactly `bytes`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 read_file_from_stream_bytes()
-
-</div>
 
 ### read_file_from_stream()
 
@@ -307,60 +185,33 @@ read_file_from_stream_bytes()
 
 Reads the contents of a file from `stream` into a string.
 
-Reads `stream` to EOF with `fread()` and returns the bytes as a string, with the byte count in its `len`.
+Gets the file size with file_size_stream(), allocates a string of that many bytes, and reads it with `fread()`. Because the size is the size of the whole file, `stream` must be positioned at offset 0; reading from any later offset gets fewer bytes than expected.
 
-<div class="formalpara">
+> [!NOTE]
+> An incomplete read, such as when `stream` is not at offset 0 or `fstat()` does not reflect the readable data, terminates the program with `exit(1)` through htils_assert().
 
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `stream` must be valid and cannot be `null`.
 
 - `stream` should be open with `"rb"`.
 
-</div>
+- `stream` must be positioned at offset 0.
 
-<div class="formalpara">
+**Parameters**
 
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                          |
-|--------|------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the contents from. |
 | stream | The file stream to read from.            |
 
-</div>
+**Returns**
 
-<div class="formalpara">
+A string containing the contents of the file, or `null` when the file size is 0.
 
-<div class="title">
+**See also**
 
-Returns
-
-</div>
-
-A string containing the contents of the file, or `null` when the stream has no bytes.
-
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
-
-fread()
-
-</div>
+file_size_stream(), fread()
 
 ### read_file_from_stream_bytes()
 
@@ -368,15 +219,9 @@ fread()
 
 Reads `bytes` from `stream` into a string.
 
-Allocates a block of `bytes` from `arena` and reads exactly `bytes` into it with `fread()`; aborts when the read is incomplete.
+Allocates a block of `bytes` from `arena` and reads exactly `bytes` into it with `fread()`; terminates the program with `exit(1)` through htils_assert() when the read is incomplete.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `arena` and `stream` must be valid and cannot be `null`.
 
@@ -386,47 +231,21 @@ Precondition
 
 - `bytes` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|        |                                          |
-|--------|------------------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | arena  | The arena to allocate the contents from. |
 | stream | The file stream to read from.            |
 | bytes  | The number of bytes to read.             |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 A string containing exactly `bytes`.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 fread()
-
-</div>
 
 ### write_to_file()
 
@@ -434,60 +253,30 @@ fread()
 
 Writes `contents` to the file at `path`.
 
-Opens the file and defers to write_to_file_stream().
+Opens the file with `fopen()` and defers to write_to_file_stream(). Terminates the program with `exit(1)` through htils_assert() when the file cannot be opened.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `path` and `contents` must be valid and cannot be `null`.
 
+- `path` must not be empty.
+
 - `contents` must not be empty.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                   |
-|----------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | path     | The path to the file to write to. |
 | contents | The string to write to the file.  |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The number of bytes written.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 write_to_file_stream()
-
-</div>
 
 ### write_to_file_bytes()
 
@@ -495,17 +284,13 @@ write_to_file_stream()
 
 Writes `bytes` from `contents` to the file at `path`.
 
-Opens the file and defers to write_to_file_stream_bytes().
+Opens the file with `fopen()` and defers to write_to_file_stream_bytes(). Terminates the program with `exit(1)` through htils_assert() when the file cannot be opened.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `path` and `contents` must be valid and cannot be `null`.
+
+- `path` must not be empty.
 
 - `contents` must not be empty.
 
@@ -513,47 +298,21 @@ Precondition
 
 - `bytes` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                   |
-|----------|-----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | path     | The path to the file to write to. |
 | contents | The string to write to the file.  |
 | bytes    | The number of bytes to write.     |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The number of bytes written.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 write_to_file_stream_bytes()
-
-</div>
 
 ### write_to_file_stream()
 
@@ -561,15 +320,9 @@ write_to_file_stream_bytes()
 
 Writes `contents` to `stream`.
 
-Writes the `len` bytes of `contents` with `fwrite()`; aborts when the write is incomplete.
+Writes the `len` bytes of `contents` with `fwrite()`; terminates the program with `exit(1)` through htils_assert() when the write is incomplete.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `stream` and `contents` must be valid and cannot be `null`.
 
@@ -577,46 +330,20 @@ Precondition
 
 - `stream` should be open with `"wb"`.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                  |
-|----------|----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | stream   | The file stream to write to.     |
 | contents | The string to write to the file. |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The number of bytes written.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 fwrite()
-
-</div>
 
 ### write_to_file_stream_bytes()
 
@@ -624,15 +351,9 @@ fwrite()
 
 Writes `bytes` from `contents` to `stream`.
 
-Writes `bytes` from `contents` with `fwrite()`; aborts when the write is incomplete.
+Writes `bytes` from `contents` with `fwrite()`; terminates the program with `exit(1)` through htils_assert() when the write is incomplete.
 
-<div class="formalpara">
-
-<div class="title">
-
-Precondition
-
-</div>
+**Precondition**
 
 - `stream` and `contents` must be valid and cannot be `null`.
 
@@ -644,44 +365,19 @@ Precondition
 
 - `bytes` must be greater than 0.
 
-</div>
+**Parameters**
 
-<div class="formalpara">
-
-<div class="title">
-
-Parameters
-
-</div>
-
-|          |                                  |
-|----------|----------------------------------|
+| Parameter | Description |
+|-----------|-------------|
 | stream   | The file stream to write to.     |
 | contents | The string to write to the file. |
 | bytes    | The number of bytes to write.    |
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-Returns
-
-</div>
+**Returns**
 
 The number of bytes written.
 
-</div>
-
-<div class="formalpara">
-
-<div class="title">
-
-See also
-
-</div>
+**See also**
 
 fwrite()
 
-</div>

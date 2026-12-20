@@ -815,6 +815,17 @@ HTILS_TEST(arena_dealloc_to) {
   HTILS_TEST_ASSERT(new_arena->pos == (sizeof(arena_t)),
                     "Failed to dealloc to 0.");
 
+  (void)arena_alloc(new_arena, u8, KiB(1));
+  u64 pos = new_arena->pos;
+
+  arena_dealloc_to(new_arena, pos);
+  HTILS_TEST_ASSERT(new_arena->pos == pos,
+                    "Deallocating to the current position moved it.");
+
+  arena_dealloc_to(new_arena, pos + 1);
+  HTILS_TEST_ASSERT(new_arena->pos == pos,
+                    "Deallocating past the current position moved it.");
+
   arena_free(new_arena);
   return HTILS_TEST_PASS;
 }
@@ -930,11 +941,19 @@ HTILS_TEST(arena_dealloc_to_atomic) {
   (void)arena_alloc(new_arena, u8, 4);
 
   arena_dealloc_to(new_arena, 0);
-  fprintf(stderr, "arena->pos: %llu\n",
-          (unsigned long long)atomic_load(&arena->pos));
-  fprintf(stderr, "size of arena: %zu\n", sizeof(arena_t));
-  HTILS_TEST_ASSERT(atomic_load(&arena->pos) == (sizeof(arena_t)),
+  HTILS_TEST_ASSERT(atomic_load(&new_arena->pos) == (sizeof(arena_t)),
                     "Failed to dealloc to 0.");
+
+  (void)arena_alloc(new_arena, u8, KiB(1));
+  u64 pos = atomic_load(&new_arena->pos);
+
+  arena_dealloc_to(new_arena, pos);
+  HTILS_TEST_ASSERT(atomic_load(&new_arena->pos) == pos,
+                    "Deallocating to the current position moved it.");
+
+  arena_dealloc_to(new_arena, pos + 1);
+  HTILS_TEST_ASSERT(atomic_load(&new_arena->pos) == pos,
+                    "Deallocating past the current position moved it.");
 
   arena_free(new_arena);
   return HTILS_TEST_PASS;

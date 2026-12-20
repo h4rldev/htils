@@ -1,7 +1,6 @@
 #ifndef HTILS_STRING_BUILDER_H
 #define HTILS_STRING_BUILDER_H
 
-// include/htils/string_builder.h:4
 /**
  * @file string_builder.h
  * @brief Amortized string building from parts.
@@ -27,7 +26,9 @@
  * old buffer rather than moving it.
  *
  * @note @c str is a valid \ref string at every point, with `str->len` holding
- * the bytes appended so far; pass it to anything that takes a \ref string.
+ * the bytes appended so far. It is empty after \ref sb_new() and until the
+ * first append, and many functions that take a \ref string assert non-empty
+ * input, so check `str->len` before passing it to them.
  */
 typedef struct string_builder {
   arena_t *arena; /**< The arena the builder allocates from. */
@@ -88,7 +89,9 @@ u64 sb_append(string_builder_t *builder, const string *src);
 /**
  * @brief Appends a NUL-terminated string to the builder.
  *
- * @details Delegates to \ref sb_append() with a view over @c src.
+ * @details Measures @c src with `strlen()`, grows the buffer when the current
+ * contents plus the new length do not fit, and copies @c src directly after
+ * the current contents.
  *
  * @pre @c builder and @c src must be valid and cannot be `null`; @c src must
  * also be non-empty.

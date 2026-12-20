@@ -94,10 +94,16 @@ typedef struct htils_worker_config {
 
 /**
  * @brief A reusable worker slot.
+ *
  * @details Caller-owned, one per concurrent task. Each slot owns one scratch
- * arena, created lazily and cleared at the end of every task. A slot must not
- * be respawned while still running. It runs either a single-shot @c fn or a
- * sliced @c task (exactly one is set).
+ * arena, created lazily on the first spawn, reused by later spawns, and cleared
+ * at the end of every task. A slot must not be respawned while still running.
+ * It runs either a single-shot @c fn or a sliced @c task (exactly one is set).
+ *
+ * @note The scratch arena is not freed by \ref htils_worker_join() or when a
+ * task finishes. After a non-detached worker is joined, or a detached worker
+ * has stopped running, release it with \ref arena_free() on @c scratch when the
+ * slot is no longer needed.
  */
 typedef struct htils_worker {
   htils_thread_t thread; /**< The worker thread. */
@@ -111,7 +117,7 @@ typedef struct htils_worker {
   htils_mutex_t pause_mtx;  /**< Guards the pause wait. */
   htils_cond_t pause_cnd;   /**< Signalled on resume or stop. */
   b32 primitives_init; /**< Whether the mutex and condition were initialized. */
-  b32 started; /**< Whether @ref thread was created and can be joined. */
+  b32 started; /**< Whether \ref thread was created and can be joined. */
 } htils_worker_t;
 
 //
@@ -129,9 +135,13 @@ typedef struct htils_worker {
  * \ref htils_worker_running() instead of joined.
  *
  * @code{.c}
+ * htils_worker_t worker = {0};
  * htils_worker_config_t cfg = htils_worker_config_default();
+ *
  * htils_worker_spawn(&worker, &cfg, fn, userdata);
  * htils_worker_join(&worker);
+ *
+ * arena_free(worker.scratch);
  * @endcode
  *
  * @return A default \ref htils_worker_config_t with @c detach set to false.
@@ -148,11 +158,14 @@ htils_worker_config_t htils_worker_config_default(void);
 /**
  * @brief Spawns a single-shot worker.
  *
- * @details Runs @c fn once on a new thread; the slot must not already be
- * running.
+ * @details Runs @c fn once on a new thread. The slot must be zero-initialized
+ * before its first spawn (for example `htils_worker_t worker = {0};`) and must
+ * not already be running. Its scratch arena is created on first spawn, reused
+ * by later spawns, and cleared at the end of every task.
  *
  * @pre
- * - @c worker must be a valid slot that is not running.
+ * - @c worker must be valid and cannot be `null`; before its first spawn it
+ *   must be zero-initialized, and it must not already be running.
  * - @c fn must be valid and cannot be `null`.
  *
  * @param worker The slot to initialize.
@@ -160,8 +173,9 @@ htils_worker_config_t htils_worker_config_default(void);
  * @param fn The single-shot function to run.
  * @param userdata The task context passed to @c fn.
  *
- * @return True on success, or false when @c worker or @c fn is `null`, or the
- * thread could not be created.
+ * @return True on success, or false when @c worker or @c fn is `null`, when
+ * @c worker is already running, or when the thread or pause primitives could
+ * not be created.
  */
 b32 htils_worker_spawn(htils_worker_t *worker,
                        const htils_worker_config_t *config,
@@ -176,10 +190,15 @@ b32 htils_worker_spawn(htils_worker_t *worker,
  *
  * @details Runs @c task in a library-owned loop that checks stop and pause
  * between slices, so the body never polls. @c task returns \ref
- * HTILS_WORKER_CONTINUE to keep going, or \ref HTILS_WORKER_DONE to finish.
+ * HTILS_WORKER_CONTINUE to keep going, or \ref HTILS_WORKER_DONE to finish. The
+ * slot must be zero-initialized before its first spawn (for example
+ * `htils_worker_t worker = {0};`) and must not already be running. Its scratch
+ * arena is created on first spawn, reused by later spawns, and cleared at the
+ * end of every task.
  *
  * @pre
- * - @c worker must be a valid slot that is not running.
+ * - @c worker must be valid and cannot be `null`; before its first spawn it
+ *   must be zero-initialized, and it must not already be running.
  * - @c task must be valid and cannot be `null`.
  *
  * @param worker The slot to initialize.
@@ -187,8 +206,9 @@ b32 htils_worker_spawn(htils_worker_t *worker,
  * @param task The sliced task to run.
  * @param userdata The task context passed to @c task.
  *
- * @return True on success, or false when @c worker or @c task is `null`, or the
- * thread could not be created.
+ * @return True on success, or false when @c worker or @c task is `null`, when
+ * @c worker is already running, or when the thread or pause primitives could
+ * not be created.
  */
 b32 htils_worker_spawn_task(htils_worker_t *worker,
                             const htils_worker_config_t *config,
@@ -201,12 +221,16 @@ b32 htils_worker_spawn_task(htils_worker_t *worker,
 /**
  * @brief Requests that a worker stop.
  *
- * @details Clears the running flag. A sliced task stops at the next slice
- * boundary; a single-shot body observes it through \ref
- * htils_worker_should_stop(). Non-blocking, and a no-op when @c worker is
- * `null`.
+ * @details Clears the running flag and signals the pause condition so a
+ * paused sliced task wakes. A running sliced task returns from its current
+ * slice and starts no new one; a single-shot body observes the request through
+ * \ref htils_worker_should_stop(). Returns without waiting for the task to
+ * finish, and is a no-op when @c worker is `null`.
  *
- * @param worker The worker to signal.
+ * @pre @c worker, when not `null`, must have been initialized by a successful
+ * \ref htils_worker_spawn() or \ref htils_worker_spawn_task() call.
+ *
+ * @param worker The worker to signal, or `null` to do nothing.
  */
 void htils_worker_request_stop(htils_worker_t *worker);
 
@@ -215,15 +239,18 @@ void htils_worker_request_stop(htils_worker_t *worker);
 //
 
 /**
- * @brief Pauses or resumes a sliced worker.
+ * @brief Pauses or resumes a worker.
  *
- * @details Parks the worker between slices until it is resumed or stopped; a
- * no-op for single-shot workers, for a slot that is not running, and when
- * @c worker is `null`.
+ * @details Sets the worker's pause flag. A sliced task parks between slices
+ * while the flag is set and resumes when it is cleared; clearing the flag also
+ * signals the pause condition so a parked task wakes. A single-shot body is
+ * not parked, but \ref htils_worker_paused() still reports the flag. Passing
+ * `null` is a no-op.
  *
- * @pre @c worker is a valid, running slot.
+ * @pre @c worker, when not `null`, must have been initialized by a successful
+ * \ref htils_worker_spawn() or \ref htils_worker_spawn_task() call.
  *
- * @param worker The worker to pause.
+ * @param worker The worker to pause, or `null` to do nothing.
  * @param paused Whether to pause (true) or resume (false).
  */
 void htils_worker_set_paused(htils_worker_t *worker, b32 paused);
@@ -282,7 +309,8 @@ b32 htils_worker_should_stop(const htils_worker_t *worker);
  * @brief Waits for the task to finish.
  *
  * @details Joins the thread. Call it exactly once for a non-detached worker; a
- * no-op when @c worker is `null`, detached, or was never started.
+ * no-op when @c worker is `null`, detached, or was never started. Does not free
+ * the scratch arena; release that separately with \ref arena_free().
  *
  * @param worker The worker to join.
  */

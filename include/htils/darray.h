@@ -176,7 +176,8 @@ static inline da_header_t *da__hdr(void *da) {
  * elements from @c idx onward one place right, then writes the captured item at
  * @c idx. Passing \ref da_len() as @c idx appends.
  *
- * @note `__auto_type` needs GCC or Clang; the tree is built as `gnu11` anyway.
+ * @note Uses the `__typeof__` compiler extension, supported by GCC, Clang,
+ * and MSVC 19.39+.
  *
  * @pre
  * - @c arena and @c darray must be valid and cannot be `null`.

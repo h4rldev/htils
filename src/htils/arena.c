@@ -359,8 +359,8 @@ void __arena_dealloc(struct arena *arena, u64 size) {
 void arena_dealloc_to(arena_t *arena, u64 pos) {
   htils_assert(arena && "Arena cannot be null.");
 
-  u64 size = pos < arena->pos ? arena->pos - pos : ARENA_BASE_POS;
-  __arena_dealloc(arena, size);
+  if (pos < arena->pos)
+    __arena_dealloc(arena, arena->pos - pos);
 }
 
 temp_arena_t temp_arena_new(arena_t *arena) {
@@ -466,8 +466,8 @@ void __arena_dealloc(arena_t *arena, u64 size) {
 void arena_dealloc_to(arena_t *arena, u64 pos) {
   htils_assert(arena && "Atomic arena cannot be null.");
   u64 current_pos = atomic_load(&arena->pos);
-  u64 size = (pos < current_pos) ? current_pos - pos : ARENA_BASE_POS;
-  __arena_dealloc(arena, size);
+  if (pos < current_pos)
+    __arena_dealloc(arena, current_pos - pos);
 }
 
 temp_arena_t temp_arena_new(arena_t *arena) {
