@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797656911,
-        "narHash": "sha256-T7v3Of8LZpUPEXJHzHL4HGTd2xhQy0HH6yLgz9xkWHU=",
+        "lastModified": 1798144120,
+        "narHash": "sha256-rRwz9RwrT5b5DBKjC2dPk6+AkXXy+jRWPcGaYuC7yZg=",
         "ref": "refs/heads/main",
-        "rev": "f83b25b44da8d5dd0db1e2f1536d808c49c71696",
-        "revCount": 91,
+        "rev": "1231fe5af12c71bf52f5f676e513414ad4dd7c23",
+        "revCount": 97,
         "type": "git",
         "url": "https://codeberg.org/h4rl/conjure.git"
       },
