@@ -2,6 +2,14 @@
 
 A set of small utilities for C, primarily targeting Linux. This page is the API overview; each header under `include/htils` carries the full documentation, and the project README covers building.
 
+## Goals and scope
+
+htils is a collection of small, dependency-free building blocks that a C program can pull in one module at a time. Each header is self-contained and stays under a few hundred lines, so the library is meant to be read as much as used: the implementation of every helper fits on screen next to its documentation. The selectors on htils.h let a translation unit take only the modules it needs, and no module pulls in another unless its API requires it.
+
+Memory is handled by arena allocation rather than per-object ownership. An arena_t reserves address space up front and commits it in chunks, and it frees in bulk: it does not track individual allocations, so arena_dealloc only rolls back the most recent one and arena_dealloc_to returns to a saved position. Long-lived memory is owned by an arena the caller creates and frees, and short-lived memory is owned by a temp_arena_t that restores its parent when it goes out of scope. This keeps allocation linear and makes lifetimes explicit, at the cost of caring about ownership only in terms of the arena a value came from.
+
+The library is not a framework and does not aim to be one. It has no build step of its own for consumers, no global state beyond the program name used by htils_assert, and no error-handling policy to adopt: functions that can fail report it through their return values, while programming errors terminate the process through htils_assert. It is also not a substitute for the C standard library or for a general-purpose allocator; it covers the small, repeated tasks that would otherwise be rewritten in every project.
+
 ## Including htils (htils.h)
 
 Define selector macros before including `<htils.h>`. `HTILS_USE_ALL` includes every public header, `HTILS_USE_MUSTHAVES` includes arena, assert, darray, and string, and every other module has a `HTILS_USE_<MODULE>` selector, including `HTILS_USE_MATH` and `HTILS_USE_ATOMIC_TYPES`. `HTILS_NO_TYPES` suppresses `basictypes.h`. In a non-thread-safe build, `HTILS_USE_ALL` skips thread and worker; defining `HTILS_USE_THREAD` or `HTILS_USE_WORKER` there is an error.
