@@ -1898,24 +1898,6 @@ static inline void json_emit_byte(json_writer_t *w, u8 byte) {
 //
 
 /**
- * @brief Appends a literal to a writer.
- *
- * @pre @c w and @c literal must be valid and cannot be `null`.
- *
- * @param w The writer state.
- * @param literal The literal bytes.
- * @param len The length of @c literal.
- */
-static inline void json_emit_lit(json_writer_t *w, const cstr *literal,
-                                 u64 len) {
-  json_emit(w, (const u8 *)literal, len);
-}
-
-//
-//
-//
-
-/**
  * @brief Appends a string containing escapes, quotes, or non-ASCII bytes.
  *
  * @details Emits the minimal RFC 8259 escapes and copies valid UTF-8 through

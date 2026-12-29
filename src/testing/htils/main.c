@@ -2742,9 +2742,9 @@ HTILS_TEST(json_parse_containers) {
   for (u32 i = 0; i < 20; i++) {
     if (i > 0)
       big[pos++] = ',';
-    pos += (u64)sprintf(big + pos, "\"k%02u\":%u", i, i);
+    pos += (u64)snprintf(big + pos, sizeof big - pos, "\"k%02u\":%u", i, i);
   }
-  pos += (u64)sprintf(big + pos, ",\"k03\":99}");
+  pos += (u64)snprintf(big + pos, sizeof big - pos, ",\"k03\":99}");
   big[pos] = '\0';
   value = test_json_parse(arena, big, &err);
   HTILS_TEST_ASSERT(value && value->type == JSON_OBJECT &&
