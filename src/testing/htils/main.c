@@ -9,6 +9,7 @@
 #include <htils/darray.h>
 #include <htils/dotenv.h>
 #include <htils/file.h>
+#include <htils/json.h>
 #include <htils/math.h>
 #include <htils/path.h>
 #include <htils/sort.h>
@@ -2515,6 +2516,396 @@ HTILS_TEST(math_quat) {
   return HTILS_TEST_PASS;
 }
 
+static json_value_t *test_json_parse(arena_t *arena, const cstr *text,
+                                     json_error_t *err) {
+  string input = {.base = (u8 *)text, .len = (u64)strlen(text)};
+  return json_parse(arena, &input, err);
+}
+
+static const string *test_json_key(const cstr *text) {
+  static string key;
+  key = string_slice_from_cstr((u8 *)text, (u64)strlen(text));
+  return &key;
+}
+
+static b32 test_json_written(arena_t *arena, const json_value_t *value,
+                             const cstr *expected) {
+  string_builder_t *sb = sb_new(arena, 32);
+  if (!json_write(sb, value))
+    return false;
+  return strcmp(string_to_cstr(sb->str), expected) == 0;
+}
+
+HTILS_TEST(json_parse_scalars) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "null", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_NULL,
+                    "null did not parse as JSON_NULL.");
+  HTILS_TEST_ASSERT(err.message == null && err.offset == 0 && err.line == 0 &&
+                        err.column == 0,
+                    "Parse success did not clear the error.");
+
+  value = test_json_parse(arena, " \t\r\n true \n", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_BOOL && value->as.boolean,
+                    "true did not parse as true.");
+
+  value = test_json_parse(arena, "false", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_BOOL && !value->as.boolean,
+                    "false did not parse as false.");
+
+  value = test_json_parse(arena, "0", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT && value->as.integer == 0,
+                    "0 did not parse as integer zero.");
+
+  value = test_json_parse(arena, "42", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT && value->as.integer == 42,
+                    "42 did not parse as signed integer.");
+
+  value = test_json_parse(arena, "-17", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT &&
+                        value->as.integer == -17,
+                    "-17 did not parse as signed integer.");
+
+  value = test_json_parse(arena, "9223372036854775807", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT &&
+                        value->as.integer == INT64_MAX,
+                    "INT64_MAX did not parse as signed integer.");
+
+  value = test_json_parse(arena, "-9223372036854775808", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT &&
+                        value->as.integer == INT64_MIN,
+                    "INT64_MIN did not parse as signed integer.");
+
+  value = test_json_parse(arena, "18446744073709551615", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_UINT &&
+                        value->as.uinteger == UINT64_MAX,
+                    "UINT64_MAX did not parse as unsigned integer.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_parse_reals) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "1.5", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL && value->as.real == 1.5,
+                    "1.5 did not parse as real.");
+
+  value = test_json_parse(arena, "-0.25", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL &&
+                        value->as.real == -0.25,
+                    "-0.25 did not parse as real.");
+
+  value = test_json_parse(arena, "1e3", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL &&
+                        value->as.real == 1000.0,
+                    "1e3 did not parse as real.");
+
+  value = test_json_parse(arena, "6.022e23", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL &&
+                        value->as.real == 6.022e23,
+                    "6.022e23 did not parse as real.");
+
+  value = test_json_parse(arena, "18446744073709551616", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL &&
+                        value->as.real == 18446744073709551616.0,
+                    "Overflowing integer did not become a real.");
+
+  value = test_json_parse(arena, "1e400", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Out of range number was accepted.");
+
+  value = test_json_parse(arena, "1.", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Number with empty fraction was accepted.");
+
+  value = test_json_parse(arena, "01", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Number with leading zero was accepted.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_parse_strings) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "\"\"", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_STRING &&
+                        value->as.string.len == 0,
+                    "Empty string did not parse.");
+
+  value = test_json_parse(arena, "\"hello\"", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_STRING &&
+                        value->as.string.len == 5 &&
+                        memcmp(value->as.string.base, "hello", 5) == 0,
+                    "Plain string did not parse.");
+
+  value = test_json_parse(arena, "\"a\\nb\\t\\\"\\\\\\/\"", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_STRING &&
+                        value->as.string.len == 7 &&
+                        memcmp(value->as.string.base, "a\nb\t\"\\/", 7) == 0,
+                    "Simple escapes did not decode.");
+
+  value =
+      test_json_parse(arena, "\"\\u0041\\u00e9\\u4e2d\\ud83d\\ude00\"", &err);
+  const cstr expected[] = "A\xc3\xa9\xe4\xb8\xad\xf0\x9f\x98\x80";
+  HTILS_TEST_ASSERT(
+      value && value->type == JSON_STRING &&
+          value->as.string.len == sizeof expected - 1u &&
+          memcmp(value->as.string.base, expected, sizeof expected - 1u) == 0,
+      "Unicode escapes did not decode to UTF-8.");
+
+  value = test_json_parse(arena, "\"caf\xc3\xa9\"", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_STRING &&
+                        value->as.string.len == 5 &&
+                        memcmp(value->as.string.base, "caf\xc3\xa9", 5) == 0,
+                    "Raw UTF-8 string did not pass through.");
+
+  value = test_json_parse(arena, "\"bad\nstring\"", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Raw control character in string was accepted.");
+
+  value = test_json_parse(arena, "\"\\x\"", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Invalid escape was accepted.");
+
+  value = test_json_parse(arena, "\"\\ud800\"", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Lone high surrogate was accepted.");
+
+  value = test_json_parse(arena, "\"\\udc00\"", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Lone low surrogate was accepted.");
+
+  value = test_json_parse(arena, "\"\xc0\xaf\"", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Overlong UTF-8 was accepted.");
+
+  value = test_json_parse(arena, "\"unterminated", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Unterminated string was accepted.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_parse_containers) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "[]", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_ARRAY &&
+                        value->as.array.len == 0 &&
+                        value->as.array.items == null,
+                    "Empty array did not parse.");
+
+  value = test_json_parse(arena, "[1,2,3]", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_ARRAY &&
+                        value->as.array.len == 3,
+                    "Array did not parse.");
+  const json_value_t *item = json_array_get(value, 1);
+  HTILS_TEST_ASSERT(item && item->type == JSON_INT && item->as.integer == 2,
+                    "Array element lookup failed.");
+  HTILS_TEST_ASSERT(json_array_get(value, 3) == null,
+                    "Out of range array lookup did not return null.");
+
+  value =
+      test_json_parse(arena, "{\"a\":[true,null,\"x\"],\"b\":{\"c\":2}}", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_OBJECT &&
+                        value->as.object.len == 2,
+                    "Nested object did not parse.");
+  const json_value_t *a = json_object_get(value, test_json_key("a"));
+  HTILS_TEST_ASSERT(a && a->type == JSON_ARRAY && a->as.array.len == 3,
+                    "Object key a lookup failed.");
+  const json_value_t *b = json_object_get(value, test_json_key("b"));
+  HTILS_TEST_ASSERT(b && b->type == JSON_OBJECT, "Object key b lookup failed.");
+  const json_value_t *c = json_object_get(b, test_json_key("c"));
+  HTILS_TEST_ASSERT(c && c->type == JSON_INT && c->as.integer == 2,
+                    "Nested object lookup failed.");
+  HTILS_TEST_ASSERT(json_object_get(value, test_json_key("missing")) == null,
+                    "Missing key did not return null.");
+  HTILS_TEST_ASSERT(json_object_get(a, test_json_key("a")) == null,
+                    "Object lookup on an array did not return null.");
+
+  value = test_json_parse(arena, "{\"a\":1,\"a\":2,\"b\":3,\"a\":4}", &err);
+  HTILS_TEST_ASSERT(value && value->as.object.len == 2,
+                    "Duplicate keys were not collapsed.");
+  const json_value_t *dup_a = json_object_get(value, test_json_key("a"));
+  const json_value_t *dup_b = json_object_get(value, test_json_key("b"));
+  HTILS_TEST_ASSERT(dup_a && dup_a->type == JSON_INT && dup_a->as.integer == 4,
+                    "Last duplicate key value did not win.");
+  HTILS_TEST_ASSERT(dup_b && dup_b->type == JSON_INT && dup_b->as.integer == 3,
+                    "Distinct key was lost with duplicates.");
+  HTILS_TEST_ASSERT(value->as.object.entries[0].key.len == 1 &&
+                        value->as.object.entries[0].key.base[0] == 'a' &&
+                        value->as.object.entries[1].key.base[0] == 'b',
+                    "Duplicate keys did not keep first insertion order.");
+
+  cstr big[2048];
+  u64 pos = 0;
+  big[pos++] = '{';
+  for (u32 i = 0; i < 20; i++) {
+    if (i > 0)
+      big[pos++] = ',';
+    pos += (u64)sprintf(big + pos, "\"k%02u\":%u", i, i);
+  }
+  pos += (u64)sprintf(big + pos, ",\"k03\":99}");
+  big[pos] = '\0';
+  value = test_json_parse(arena, big, &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_OBJECT &&
+                        value->as.object.len == 20,
+                    "Large object did not parse.");
+  const json_value_t *k03 = json_object_get(value, test_json_key("k03"));
+  HTILS_TEST_ASSERT(k03 && k03->type == JSON_INT && k03->as.integer == 99,
+                    "Hash table duplicate key lookup failed.");
+  const json_value_t *k19 = json_object_get(value, test_json_key("k19"));
+  HTILS_TEST_ASSERT(k19 && k19->type == JSON_INT && k19->as.integer == 19,
+                    "Hash table lookup of last key failed.");
+  HTILS_TEST_ASSERT(json_object_get(value, test_json_key("k20")) == null,
+                    "Hash table lookup of missing key succeeded.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_parse_errors) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null && err.offset == 0 &&
+                        err.line == 1 && err.column == 1,
+                    "Empty input error was wrong.");
+
+  value = test_json_parse(arena, "1 2", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Trailing content was accepted.");
+
+  value = test_json_parse(arena, "[1,]", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Trailing comma in array was accepted.");
+
+  value = test_json_parse(arena, "{\"a\":1,}", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Trailing comma in object was accepted.");
+
+  value = test_json_parse(arena, "{\n\"a\": x}", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null && err.offset == 7 &&
+                        err.line == 2 && err.column == 6,
+                    "Line and column were wrong.");
+
+  value = test_json_parse(arena, "[1 2]", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Missing array comma was accepted.");
+
+  value = test_json_parse(arena, "\v1", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Non-JSON whitespace was accepted.");
+
+  value = test_json_parse(arena, "nul", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Truncated literal was accepted.");
+
+  string input = {.base = (u8 *)"[1,2]", .len = 5};
+  value = json_parse(arena, &input, null);
+  HTILS_TEST_ASSERT(value != null, "Parsing with a null error pointer failed.");
+
+  string bad = {.base = (u8 *)"[1,]", .len = 4};
+  value = json_parse(arena, &bad, null);
+  HTILS_TEST_ASSERT(value == null,
+                    "Invalid input with a null error pointer succeeded.");
+
+  u64 before = temp_arena_new(arena).start_pos;
+  cstr deep[1024];
+  u64 pos = 0;
+  deep[pos++] = '[';
+  for (u32 i = 0; i < 400; i++) {
+    deep[pos++] = '0';
+    deep[pos++] = ',';
+  }
+  deep[pos] = '\0';
+  string failed = {.base = (u8 *)deep, .len = pos};
+  value = json_parse(arena, &failed, &err);
+  HTILS_TEST_ASSERT(value == null, "Unterminated long array was accepted.");
+  HTILS_TEST_ASSERT(temp_arena_new(arena).start_pos == before,
+                    "Failed parse did not rewind the arena.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_write_basic) {
+  json_error_t err = {0};
+  json_value_t *value =
+      test_json_parse(arena,
+                      "{\"a\":[1,2.5,true,false,null],\"s\":\"hi\\n\\\"x\\\\\","
+                      "\"u\":\"caf\xc3\xa9\"}",
+                      &err);
+  HTILS_TEST_ASSERT(value != null, "Sample document did not parse.");
+  HTILS_TEST_ASSERT(
+      test_json_written(arena, value,
+                        "{\"a\":[1,2.5,true,false,null],"
+                        "\"s\":\"hi\\n\\\"x\\\\\",\"u\":\"caf\xc3\xa9\"}"),
+      "Written JSON did not match expected compact text.");
+
+  value = test_json_parse(arena, "\"\\u0001\\b\\f\\n\\r\\t\\\"\\\\\"", &err);
+  HTILS_TEST_ASSERT(value != null, "Escaped string did not parse.");
+  HTILS_TEST_ASSERT(
+      test_json_written(arena, value, "\"\\u0001\\b\\f\\n\\r\\t\\\"\\\\\""),
+      "String escapes did not round trip.");
+
+  value = test_json_parse(arena, "-9223372036854775808", &err);
+  HTILS_TEST_ASSERT(value != null, "INT64_MIN did not parse.");
+  HTILS_TEST_ASSERT(test_json_written(arena, value, "-9223372036854775808"),
+                    "INT64_MIN did not write correctly.");
+
+  value = test_json_parse(arena, "18446744073709551615", &err);
+  HTILS_TEST_ASSERT(value != null, "UINT64_MAX did not parse.");
+  HTILS_TEST_ASSERT(test_json_written(arena, value, "18446744073709551615"),
+                    "UINT64_MAX did not write correctly.");
+
+  value = test_json_parse(arena, "0.1", &err);
+  HTILS_TEST_ASSERT(value != null, "0.1 did not parse.");
+  HTILS_TEST_ASSERT(test_json_written(arena, value, "0.1"),
+                    "0.1 did not write shortest round-trip text.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(json_write_failures) {
+  string_builder_t *sb = sb_new(arena, 4);
+  sb_append_cstr(sb, "PRE");
+  u8 *old_base = sb->str->base;
+  u64 old_len = sb->str->len;
+  u64 old_cap = sb->cap;
+
+  cstr bytes[32];
+  memset(bytes, 'a', sizeof bytes);
+  bytes[20] = (cstr)0xFF;
+  json_value_t value = {
+      .type = JSON_STRING,
+      .as.string = {.base = (u8 *)bytes, .len = sizeof bytes},
+  };
+  HTILS_TEST_ASSERT(!json_write(sb, &value),
+                    "Invalid UTF-8 string was written.");
+  HTILS_TEST_ASSERT(sb->str->base == old_base && sb->str->len == old_len &&
+                        sb->cap == old_cap &&
+                        strcmp(string_to_cstr(sb->str), "PRE") == 0,
+                    "Failed write did not restore the builder.");
+
+  json_value_t nonfinite = {.type = JSON_REAL, .as.real = strtod("inf", null)};
+  HTILS_TEST_ASSERT(!json_write(sb, &nonfinite), "Infinite real was written.");
+  HTILS_TEST_ASSERT(sb->str->base == old_base && sb->str->len == old_len &&
+                        sb->cap == old_cap,
+                    "Non-finite write did not restore the builder.");
+
+  json_error_t err = {0};
+  json_value_t *parsed = test_json_parse(arena, "{\"a\":[1,2]}", &err);
+  HTILS_TEST_ASSERT(parsed != null, "Document for builder test failed.");
+  json_value_t *inner = parsed->as.object.entries[0].value->as.array.items[0];
+  inner->type = JSON_STRING;
+  inner->as.string.base = (u8 *)"\xff";
+  inner->as.string.len = 1;
+  HTILS_TEST_ASSERT(!json_write(sb, parsed),
+                    "Nested invalid UTF-8 was written.");
+  HTILS_TEST_ASSERT(sb->str->base == old_base && sb->str->len == old_len &&
+                        sb->cap == old_cap,
+                    "Nested failed write did not restore the builder.");
+
+  return HTILS_TEST_PASS;
+}
+
 int main(int argc, cstr **argv) {
   arena_t *arena = arena_new(MiB(1), KiB(128));
   u32 failures = 0;
@@ -2647,6 +3038,14 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(math_vectors);
   HTILS_TEST_RUN(math_matrices);
   HTILS_TEST_RUN(math_quat);
+
+  HTILS_TEST_RUN(json_parse_scalars);
+  HTILS_TEST_RUN(json_parse_reals);
+  HTILS_TEST_RUN(json_parse_strings);
+  HTILS_TEST_RUN(json_parse_containers);
+  HTILS_TEST_RUN(json_parse_errors);
+  HTILS_TEST_RUN(json_write_basic);
+  HTILS_TEST_RUN(json_write_failures);
 
   htils_cli_t *cli =
       cli_new(arena, argc, argv, HTILS_STR("Test cli"),

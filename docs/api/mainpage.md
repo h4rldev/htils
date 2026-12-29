@@ -72,6 +72,10 @@ htils_cli_t is a small argument parser. Create it with cli_new, register options
 
 htils_dotenv_load parses a `.env` file or a directory containing one and returns the number of variables loaded, or `-1` on failure.
 
+## JSON (htils/json.h)
+
+Available through `HTILS_USE_JSON` and `HTILS_USE_ALL`. json_parse decodes a strict RFC 8259 document into an arena-owned json_value_t tagged union (null, bool, signed or unsigned integer, real, string, array, object) and fills a json_error_t with the byte offset and line/column on failure. Duplicate object keys keep the first key's position and the last value; integers in the 64-bit signed or unsigned range stay exact, and other numbers become finite `f64`. Read object entries with json_object_get and array elements with json_array_get, and append compact JSON to a string_builder_t with json_write.
+
 ## Threads (htils/thread.h)
 
 Thread-safe builds only. A small platform layer over POSIX threads and Win32: htils_mutex_init and htils_mutex_destroy, htils_mutex_lock and htils_mutex_unlock; htils_cond_init and htils_cond_destroy, htils_cond_wait, htils_cond_signal, and htils_cond_broadcast; and htils_thread_start, htils_thread_join, and htils_thread_detach for a htils_thread_t.

@@ -158,6 +158,18 @@ the matched option, `'?'`, `':'`, `';'`, or `-1` at the end or after `--help`.
 \ref htils_dotenv_load parses a `.env` file or a directory containing one and
 returns the number of variables loaded, or `-1` on failure.
 
+## JSON (\ref htils/json.h "htils/json.h")
+
+Available through `HTILS_USE_JSON` and `HTILS_USE_ALL`. \ref json_parse decodes
+a strict RFC 8259 document into an arena-owned \ref json_value_t tagged union
+(null, bool, signed or unsigned integer, real, string, array, object) and fills
+a \ref json_error_t with the byte offset and line/column on failure. Duplicate
+object keys keep the first key's position and the last value; integers in the
+64-bit signed or unsigned range stay exact, and other numbers become finite
+`f64`. Read object entries with \ref json_object_get and array elements with
+\ref json_array_get, and append compact JSON to a \ref string_builder_t with
+\ref json_write.
+
 ## Threads (\ref htils/thread.h "htils/thread.h")
 
 Thread-safe builds only. A small platform layer over POSIX threads and Win32:
