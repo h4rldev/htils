@@ -76,6 +76,10 @@ htils_dotenv_load parses a `.env` file or a directory containing one and returns
 
 Available through `HTILS_USE_JSON` and `HTILS_USE_ALL`. json_parse decodes a strict RFC 8259 document into an arena-owned json_value_t tagged union (null, bool, signed or unsigned integer, real, string, array, object) and fills a json_error_t with the byte offset and line/column on failure. Duplicate object keys keep the first key's position and the last value; integers in the 64-bit signed or unsigned range stay exact, and other numbers become finite `f64`. Read object entries with json_object_get and array elements with json_array_get, and append compact JSON to a string_builder_t with json_write.
 
+## XML (htils/xml.h)
+
+Available through `HTILS_USE_XML` and `HTILS_USE_ALL`. xml_parse decodes a strict XML 1.0 (5th edition) document into an arena-owned xml_node_t tree and fills a xml_error_t with the input byte offset and line/column on failure. Input may be UTF-8 or UTF-16 little or big endian, detected from a byte order mark or an XML declaration; other encodings and XML 1.1 are rejected. The XML declaration, comments, and processing instructions are validated and discarded, and a `DOCTYPE` declaration including its internal subset is validated and skipped without fetching external resources or building an entity table. Only predefined entities and decimal or hexadecimal character references are expanded, and unknown entities are rejected. Namespaces are kept as raw qualified names, attributes are ordered and unique, and mixed content is kept as ordered element and coalesced text children. Read attributes with xml_attr, the first matching child element with xml_child, and text node content with xml_text.
+
 ## Threads (htils/thread.h)
 
 Thread-safe builds only. A small platform layer over POSIX threads and Win32: htils_mutex_init and htils_mutex_destroy, htils_mutex_lock and htils_mutex_unlock; htils_cond_init and htils_cond_destroy, htils_cond_wait, htils_cond_signal, and htils_cond_broadcast; and htils_thread_start, htils_thread_join, and htils_thread_detach for a htils_thread_t.
