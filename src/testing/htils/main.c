@@ -2872,7 +2872,7 @@ HTILS_TEST(json_write_failures) {
 
   cstr bytes[32];
   memset(bytes, 'a', sizeof bytes);
-  bytes[20] = (cstr)0xFF;
+  memset(&bytes[20], 0xFF, 1);
   json_value_t value = {
       .type = JSON_STRING,
       .as.string = {.base = (u8 *)bytes, .len = sizeof bytes},

@@ -4,6 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 #include <htils/assert.h>
 #include <htils/basictypes.h>
 #include <htils/json.h>
@@ -2256,7 +2260,13 @@ static json_diy_fp_t json_diy_fp_mul(json_diy_fp_t a, json_diy_fp_t b) {
  * @return The normalized value.
  */
 static json_diy_fp_t json_diy_fp_normalize(json_diy_fp_t value) {
+#if defined(_MSC_VER)
+  unsigned long index;
+  _BitScanReverse64(&index, value.f);
+  i32 shift = 63 - (i32)index;
+#else
   i32 shift = __builtin_clzll(value.f);
+#endif
   return (json_diy_fp_t){value.f << shift, value.e - shift};
 }
 
