@@ -17,6 +17,7 @@
 #include <htils/string_builder.h>
 #include <htils/stringmap.h>
 #include <htils/test.h>
+#include <htils/xml.h>
 
 #ifdef HTILS_THREAD_SAFE
 #ifdef _WIN32
@@ -2906,6 +2907,528 @@ HTILS_TEST(json_write_failures) {
   return HTILS_TEST_PASS;
 }
 
+
+static xml_node_t *test_xml_parse(arena_t *arena, const cstr *text,
+                                  xml_error_t *err) {
+  string input = {.base = (u8 *)text, .len = (u64)strlen(text)};
+  return xml_parse(arena, &input, err);
+}
+
+static xml_node_t *test_xml_parse_bytes(arena_t *arena, const u8 *bytes,
+                                        u64 len, xml_error_t *err) {
+  string input = {.base = (u8 *)bytes, .len = len};
+  return xml_parse(arena, &input, err);
+}
+
+static const string *test_xml_name(const cstr *text) {
+  static string name;
+  name = string_slice_from_cstr((u8 *)text, (u64)strlen(text));
+  return &name;
+}
+
+static b32 test_xml_text_is(const xml_node_t *node, const cstr *expected) {
+  const string *text = xml_text(node);
+  u64 len = (u64)strlen(expected);
+  return text && text->len == len &&
+         (len == 0 || memcmp(text->base, expected, len) == 0);
+}
+
+static string test_xml_utf16(arena_t *arena, const cstr *text, b32 be,
+                             b32 bom) {
+  u64 ascii_len = (u64)strlen(text);
+  u64 len = (bom ? 2u : 0u) + ascii_len * 2u;
+  u8 *buf = arena_alloc(arena, u8, len);
+  u64 o = 0;
+  if (bom) {
+    buf[o++] = be ? 0xFEu : 0xFFu;
+    buf[o++] = be ? 0xFFu : 0xFEu;
+  }
+
+  for (u64 i = 0; i < ascii_len; i++) {
+    u8 ch = (u8)text[i];
+    if (be) {
+      buf[o++] = 0;
+      buf[o++] = ch;
+    } else {
+      buf[o++] = ch;
+      buf[o++] = 0;
+    }
+  }
+
+  string out = {.base = buf, .len = len};
+  return out;
+}
+
+HTILS_TEST(xml_parse_basic) {
+  xml_error_t err = {(const cstr *)"stale", 9, 9, 9};
+  xml_node_t *root = test_xml_parse(
+      arena,
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+      "<root a=\"1\" b='2'><child/>text<child>two</child></root>\n",
+      &err);
+  HTILS_TEST_ASSERT(root != null && root->type == XML_NODE_ELEMENT,
+                    "Sample XML document did not parse.");
+  HTILS_TEST_ASSERT(err.message == null && err.offset == 0 && err.line == 0 &&
+                        err.column == 0,
+                    "Successful XML parse did not clear the error.");
+
+  const string *name = &root->as.element.name;
+  HTILS_TEST_ASSERT(name->len == 4 && memcmp(name->base, "root", 4) == 0,
+                    "Root element name was wrong.");
+
+  const string *a = xml_attr(root, test_xml_name("a"));
+  const string *b = xml_attr(root, test_xml_name("b"));
+  HTILS_TEST_ASSERT(a && a->len == 1 && a->base[0] == '1',
+                    "Attribute a was wrong.");
+  HTILS_TEST_ASSERT(b && b->len == 1 && b->base[0] == '2',
+                    "Attribute b was wrong.");
+  HTILS_TEST_ASSERT(xml_attr(root, test_xml_name("missing")) == null,
+                    "Missing attribute did not return null.");
+  HTILS_TEST_ASSERT(root->as.element.attr_len == 2,
+                    "Attribute count was wrong.");
+  HTILS_TEST_ASSERT(root->as.element.child_len == 3,
+                    "Mixed content child count was wrong.");
+
+  const xml_node_t *first = xml_child(root, test_xml_name("child"));
+  HTILS_TEST_ASSERT(first && first->as.element.child_len == 0 &&
+                        first->as.element.children == null,
+                    "Self-closing child did not parse as empty.");
+  const xml_node_t *text = root->as.element.children[1];
+  HTILS_TEST_ASSERT(test_xml_text_is(text, "text"),
+                    "Middle text node was wrong.");
+  const xml_node_t *second = root->as.element.children[2];
+  HTILS_TEST_ASSERT(second && second->type == XML_NODE_ELEMENT &&
+                        second->as.element.child_len == 1 &&
+                        test_xml_text_is(second->as.element.children[0],
+                                         "two"),
+                    "Second child element was wrong.");
+  HTILS_TEST_ASSERT(xml_child(root, test_xml_name("kid")) == null,
+                    "Missing child did not return null.");
+
+  HTILS_TEST_ASSERT(xml_text(root) == null,
+                    "xml_text did not reject an element.");
+  HTILS_TEST_ASSERT(xml_attr(text, test_xml_name("a")) == null,
+                    "xml_attr did not reject a text node.");
+  HTILS_TEST_ASSERT(xml_child(text, test_xml_name("a")) == null,
+                    "xml_child did not reject a text node.");
+  HTILS_TEST_ASSERT(xml_text(first) == null,
+                    "xml_text did not reject a childless element.");
+
+  xml_node_t *empty = test_xml_parse(arena, "<a/>", &err);
+  HTILS_TEST_ASSERT(empty && empty->as.element.child_len == 0 &&
+                        empty->as.element.children == null &&
+                        empty->as.element.attr_len == 0 &&
+                        empty->as.element.attrs == null,
+                    "Self-closing element was not empty.");
+  xml_node_t *pair = test_xml_parse(arena, "<a></a>", &err);
+  HTILS_TEST_ASSERT(pair && pair->as.element.child_len == 0 &&
+                        pair->as.element.children == null,
+                    "Paired empty element was not empty.");
+
+  root = test_xml_parse(arena, "<a x=\"\"/>", &err);
+  const string *empty_attr = xml_attr(root, test_xml_name("x"));
+  HTILS_TEST_ASSERT(root && empty_attr && empty_attr->len == 0 &&
+                        empty_attr->base != null,
+                    "Empty attribute value did not parse.");
+
+  root = test_xml_parse(
+      arena, "<p:tag xmlns:p=\"urn:x\" p:id=\"7\"><p:kid/></p:tag>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.name.len == 5 &&
+                        memcmp(root->as.element.name.base, "p:tag", 5) == 0,
+                    "Qualified root name was not kept raw.");
+  const string *ns = xml_attr(root, test_xml_name("xmlns:p"));
+  const string *pid = xml_attr(root, test_xml_name("p:id"));
+  HTILS_TEST_ASSERT(ns && ns->len == 5 &&
+                        memcmp(ns->base, "urn:x", 5) == 0,
+                    "Namespace declaration attribute was wrong.");
+  HTILS_TEST_ASSERT(pid && pid->len == 1 && pid->base[0] == '7',
+                    "Qualified attribute was wrong.");
+  HTILS_TEST_ASSERT(xml_attr(root, test_xml_name("id")) == null,
+                    "Namespace prefix was resolved unexpectedly.");
+  const xml_node_t *kid = xml_child(root, test_xml_name("p:kid"));
+  HTILS_TEST_ASSERT(kid && xml_child(root, test_xml_name("kid")) == null,
+                    "Qualified child name was wrong.");
+
+  root = test_xml_parse(arena, "<r><a>1</a><a>2</a></r>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.child_len == 2,
+                    "Repeated child names did not parse.");
+  first = xml_child(root, test_xml_name("a"));
+  HTILS_TEST_ASSERT(first && test_xml_text_is(first->as.element.children[0],
+                                              "1"),
+                    "xml_child did not return the first matching child.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(xml_parse_text_entities) {
+  xml_error_t err = {0};
+  const cstr expected[] =
+      "a&b<c>d\"e'fAB\xF0\x9F\x98\x80";
+  xml_node_t *root = test_xml_parse(
+      arena,
+      "<r>a&amp;b&lt;c&gt;d&quot;e&apos;f&#65;&#x42;&#x1F600;</r>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
+                        test_xml_text_is(root->as.element.children[0],
+                                         expected),
+                    "Predefined or numeric references did not decode.");
+
+  root = test_xml_parse(arena, "<r>a\r\nb\rc\nd</r>", &err);
+  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
+                                             "a\nb\nc\nd"),
+                    "Line endings were not normalized to LF.");
+
+  root = test_xml_parse(arena, "<r>a&#13;b</r>", &err);
+  const string *cr = xml_text(root->as.element.children[0]);
+  HTILS_TEST_ASSERT(root && cr && cr->len == 3 && cr->base[0] == 'a' &&
+                        cr->base[1] == '\r' && cr->base[2] == 'b',
+                    "Character reference CR was normalized.");
+
+  root = test_xml_parse(
+      arena,
+      "<r>a<!--x-->b<![CDATA[c]]><?pi?>d&amp;e<![CDATA[]]></r>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
+                        test_xml_text_is(root->as.element.children[0],
+                                         "abcd&e"),
+                    "Adjacent text, CDATA, and references were not coalesced.");
+
+  root = test_xml_parse(arena, "<r><![CDATA[a\r\nb]]></r>", &err);
+  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
+                                             "a\nb"),
+                    "CDATA line endings were not normalized.");
+
+  root = test_xml_parse(arena, "<r>]]&gt;</r>", &err);
+  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
+                                             "]]>"),
+                    "Decoded ]]> was rejected as literal character data.");
+
+  const cstr *bad_docs[] = {
+      "<r>]]></r>",
+      "<r>&foo;</r>",
+      "<r>&amp</r>",
+      "<r>&#x;</r>",
+      "<r>&#;</r>",
+      "<r>&#0;</r>",
+      "<r>&#xD800;</r>",
+      "<r>&#x110000;</r>",
+      "<r>&#xG;</r>",
+      "<r>\x01</r>",
+      "<r>\xC0\xAF</r>",
+  };
+  for (u64 i = 0; i < sizeof bad_docs / sizeof bad_docs[0]; i++) {
+    root = test_xml_parse(arena, bad_docs[i], &err);
+    HTILS_TEST_ASSERT(root == null && err.message != null,
+                      "Invalid character data was accepted.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(xml_parse_attributes) {
+  xml_error_t err = {0};
+  xml_node_t *root = test_xml_parse(
+      arena,
+      "<r a=\"x\ty\nz\rq\r\nw\" b=\"&#9;&#10;&#13;\" "
+      "c=\"&lt;&gt;&amp;&quot;&apos;&#65;&#x42;\" d=\"\" e=\"a&gt;b\"/>",
+      &err);
+  HTILS_TEST_ASSERT(root && root->as.element.attr_len == 5,
+                    "Attribute normalization document did not parse.");
+  const string *a = xml_attr(root, test_xml_name("a"));
+  const string *b = xml_attr(root, test_xml_name("b"));
+  const string *c = xml_attr(root, test_xml_name("c"));
+  const string *d = xml_attr(root, test_xml_name("d"));
+  const string *e = xml_attr(root, test_xml_name("e"));
+  HTILS_TEST_ASSERT(a && a->len == 9 && memcmp(a->base, "x y z q w", 9) == 0,
+                    "Literal attribute whitespace was not normalized.");
+  HTILS_TEST_ASSERT(b && b->len == 3 && b->base[0] == '\t' &&
+                        b->base[1] == '\n' && b->base[2] == '\r',
+                    "Character reference whitespace was normalized.");
+  HTILS_TEST_ASSERT(c && c->len == 7 && memcmp(c->base, "<>&\"'AB", 7) == 0,
+                    "Attribute references did not decode.");
+  HTILS_TEST_ASSERT(d && d->len == 0, "Empty attribute was wrong.");
+  HTILS_TEST_ASSERT(e && e->len == 3 && memcmp(e->base, "a>b", 3) == 0,
+                    "Greater-than sign in attribute was rejected.");
+
+  root = test_xml_parse(arena, "<r a=\"x\r\ny\"/>", &err);
+  a = xml_attr(root, test_xml_name("a"));
+  HTILS_TEST_ASSERT(root && a && a->len == 3 &&
+                        memcmp(a->base, "x y", 3) == 0,
+                    "CRLF in attribute did not collapse to one space.");
+
+  root = test_xml_parse(arena, "<r x=\"a&quot;b\"/>", &err);
+  const string *quoted = xml_attr(root, test_xml_name("x"));
+  HTILS_TEST_ASSERT(root && quoted && quoted->len == 3 &&
+                        memcmp(quoted->base, "a\"b", 3) == 0,
+                    "Decoded quote ended an attribute early.");
+
+  root = test_xml_parse(arena, "<r p:x=\"1\" q:x=\"2\"/>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.attr_len == 2,
+                    "Distinct qualified attributes were treated as duplicates.");
+
+  const cstr *bad_docs[] = {
+      "<r x=\"1\" x=\"2\"/>",
+      "<r x=\"1\"y=\"2\"/>",
+      "<r x=1/>",
+      "<r x=\"<\"/>",
+      "<r x=\"&foo;\"/>",
+      "<r x=\"1/>",
+      "<r x/>",
+      "<r x=\"1\" / >",
+  };
+  for (u64 i = 0; i < sizeof bad_docs / sizeof bad_docs[0]; i++) {
+    root = test_xml_parse(arena, bad_docs[i], &err);
+    HTILS_TEST_ASSERT(root == null && err.message != null,
+                      "Malformed attribute was accepted.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(xml_parse_encoding) {
+  xml_error_t err = {0};
+  static const u8 bom_doc[] = {0xEF, 0xBB, 0xBF, '<', 'a', '/', '>'};
+  xml_node_t *root = test_xml_parse_bytes(arena, bom_doc, sizeof bom_doc, &err);
+  HTILS_TEST_ASSERT(root && root->as.element.name.len == 1 &&
+                        root->as.element.name.base[0] == 'a',
+                    "UTF-8 BOM document did not parse.");
+
+  static const u8 bom_bad[] = {0xEF, 0xBB, 0xBF, '<', 'a', '>',
+                               '<', '/', 'b', '>'};
+  root = test_xml_parse_bytes(arena, bom_bad, sizeof bom_bad, &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 8 &&
+                        err.line == 1 && err.column == 6,
+                    "BOM error location did not include the BOM.");
+
+  string le = test_xml_utf16(arena, "<r>\xE9</r>", false, true);
+  root = xml_parse(arena, &le, &err);
+  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
+                        test_xml_text_is(root->as.element.children[0],
+                                         "\xC3\xA9"),
+                    "UTF-16LE BOM document did not decode to UTF-8.");
+
+  string be = test_xml_utf16(arena, "<r>\xE9</r>", true, true);
+  root = xml_parse(arena, &be, &err);
+  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
+                        test_xml_text_is(root->as.element.children[0],
+                                         "\xC3\xA9"),
+                    "UTF-16BE BOM document did not decode to UTF-8.");
+
+  string le_nobom = test_xml_utf16(
+      arena, "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a/>", false, false);
+  root = xml_parse(arena, &le_nobom, &err);
+  HTILS_TEST_ASSERT(root != null, "UTF-16LE declaration document failed.");
+
+  string be_nobom = test_xml_utf16(
+      arena, "<?xml version=\"1.0\" encoding=\"UTF-16BE\"?><a/>", true, false);
+  root = xml_parse(arena, &be_nobom, &err);
+  HTILS_TEST_ASSERT(root != null, "UTF-16BE declaration document failed.");
+
+  const cstr *bad_utf8[] = {
+      "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a/>",
+      "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>",
+      "<?xml version=\"1.1\"?><a/>",
+      "<?xml version=\"1.0\" standalone=\"yes\" encoding=\"UTF-8\"?><a/>",
+      " <?xml version=\"1.0\"?><a/>",
+      "<a/><?xml version=\"1.0\"?>",
+  };
+  for (u64 i = 0; i < sizeof bad_utf8 / sizeof bad_utf8[0]; i++) {
+    root = test_xml_parse(arena, bad_utf8[i], &err);
+    HTILS_TEST_ASSERT(root == null && err.message != null,
+                      "Invalid XML declaration or encoding was accepted.");
+  }
+
+  string mismatch = test_xml_utf16(
+      arena, "<?xml version=\"1.0\" encoding=\"UTF-16BE\"?><a/>", false, true);
+  root = xml_parse(arena, &mismatch, &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "Encoding mismatch was accepted.");
+
+  string no_decl =
+      test_xml_utf16(arena, "<?xml version=\"1.0\"?><a/>", false, false);
+  root = xml_parse(arena, &no_decl, &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "No-BOM UTF-16 without an encoding declaration parsed.");
+
+  static const u8 lone_surrogate[] = {0xFF, 0xFE, 0x00, 0xD8, 0x3C,
+                                      0x00, 'a', 0x00, '/', 0x00, '>', 0x00};
+  root = test_xml_parse_bytes(arena, lone_surrogate, sizeof lone_surrogate,
+                              &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 2,
+                    "Lone UTF-16 surrogate was accepted.");
+
+  static const u8 odd_utf16[] = {0xFF, 0xFE, '<', 0, 'a', 0,
+                                 '/', 0, '>', 0, 'X'};
+  root = test_xml_parse_bytes(arena, odd_utf16, sizeof odd_utf16, &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null &&
+                        err.offset == sizeof odd_utf16 - 1u,
+                    "Odd trailing UTF-16 byte was accepted.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(xml_parse_doctype) {
+  xml_error_t err = {0};
+  xml_node_t *root = test_xml_parse(arena, "<!DOCTYPE root><root/>", &err);
+  HTILS_TEST_ASSERT(root && root->as.element.name.len == 4,
+                    "Simple DOCTYPE was rejected.");
+
+  root = test_xml_parse(
+      arena,
+      "<!DOCTYPE root SYSTEM \"http://example.com/a.dtd\"><root/>", &err);
+  HTILS_TEST_ASSERT(root != null, "SYSTEM DOCTYPE was rejected.");
+
+  root = test_xml_parse(
+      arena,
+      "<!DOCTYPE root PUBLIC \"-//X//Y\" \"http://example.com/a.dtd\">"
+      "<root/>",
+      &err);
+  HTILS_TEST_ASSERT(root != null, "PUBLIC DOCTYPE was rejected.");
+
+  root = test_xml_parse(
+      arena,
+      "<!DOCTYPE root [ <!ELEMENT root (#PCDATA)> <!-- c --> <?pi data?> "
+      "<!ATTLIST root a CDATA \"x\"> <!ENTITY foo \"a<b\"> "
+      "<!NOTATION n SYSTEM \"x\"> ]><root/>",
+      &err);
+  HTILS_TEST_ASSERT(root != null,
+                    "DOCTYPE with an internal subset was rejected.");
+
+  root = test_xml_parse(
+      arena,
+      "<!DOCTYPE r [<!ENTITY foo \"bar\">]><r>&foo;</r>", &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "Custom entity declared in the DTD was expanded.");
+
+  const cstr *bad_docs[] = {
+      "<!DOCTYPE><r/>",
+      "<!DOCTYPE r SYSTEM><r/>",
+      "<!DOCTYPE r SYSTEM \"x\"<r/>",
+      "<!DOCTYPE r PUBLIC \"pub\"><r/>",
+      "<!DOCTYPE r [ <!FOO x> ]><r/>",
+      "<!DOCTYPE r><!DOCTYPE r><r/>",
+      "<r/><!DOCTYPE r>",
+      "<!DOCTYPE r [ <r/>",
+      "<!DOCTYPE r [ <!-- -- --> ]><r/>",
+  };
+  for (u64 i = 0; i < sizeof bad_docs / sizeof bad_docs[0]; i++) {
+    root = test_xml_parse(arena, bad_docs[i], &err);
+    HTILS_TEST_ASSERT(root == null && err.message != null,
+                      "Malformed DOCTYPE was accepted.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(xml_parse_errors) {
+  xml_error_t err = {0};
+  xml_node_t *root = test_xml_parse(arena, "", &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 0 &&
+                        err.line == 1 && err.column == 1,
+                    "Empty XML input error was wrong.");
+
+  root = test_xml_parse(arena, "   ", &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "Whitespace-only XML input was accepted.");
+
+  root = test_xml_parse(arena, "<!--c--><?pi data?><r/><!--e--><?pi?>",
+                        &err);
+  HTILS_TEST_ASSERT(root != null && root->as.element.name.len == 1,
+                    "Prolog or epilog misc was rejected.");
+  root = test_xml_parse(arena, "<!----><r/><!-- - -->", &err);
+  HTILS_TEST_ASSERT(root != null, "Valid empty or hyphen comment was rejected.");
+  root = test_xml_parse(arena, "<?xml-stylesheet href=\"x\"?><r/>", &err);
+  HTILS_TEST_ASSERT(root != null, "Non-declaration PI target was rejected.");
+
+  root = test_xml_parse(arena, "<a>\n</b>", &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 6 &&
+                        err.line == 2 && err.column == 3,
+                    "Mismatched end tag location was wrong.");
+
+  const cstr *bad_docs[] = {
+      "<a>",
+      "<a></b>",
+      "<a><b></a></b>",
+      "<a/ >",
+      "<a></a>extra",
+      "text<a/>",
+      "<a/><b/>",
+      "<!-- -- --><a/>",
+      "<!--><a/>",
+      "<!--x<a/>",
+      "<?xml?><a/>",
+      "<?XML version=\"1.0\"?><a/>",
+      "<?pi? ><a/>",
+      "<a><![CDATA[x</a>",
+      "<![CDATA[x]]><a/>",
+      "<a></a b>",
+      "< a/>",
+  };
+  for (u64 i = 0; i < sizeof bad_docs / sizeof bad_docs[0]; i++) {
+    root = test_xml_parse(arena, bad_docs[i], &err);
+    HTILS_TEST_ASSERT(root == null && err.message != null,
+                      "Malformed XML document was accepted.");
+  }
+
+  string valid = {.base = (u8 *)"<a>ok</a>", .len = 9};
+  HTILS_TEST_ASSERT(xml_parse(arena, &valid, null) != null,
+                    "Parsing with a null error pointer failed.");
+  string invalid = {.base = (u8 *)"<a>", .len = 3};
+  HTILS_TEST_ASSERT(xml_parse(arena, &invalid, null) == null,
+                    "Invalid input with a null error pointer succeeded.");
+
+  u64 before = temp_arena_new(arena).start_pos;
+  root = test_xml_parse(arena, "<r a=\"1\"><c/>some text</r", &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "Truncated document was accepted.");
+  HTILS_TEST_ASSERT(temp_arena_new(arena).start_pos == before,
+                    "Failed XML parse did not rewind the arena.");
+
+  u8 deep[8192];
+  u64 len = 0;
+  for (u32 i = 0; i < 512; i++) {
+    memcpy(deep + len, "<a>", 3);
+    len += 3;
+  }
+  for (u32 i = 0; i < 512; i++) {
+    memcpy(deep + len, "</a>", 4);
+    len += 4;
+  }
+  root = test_xml_parse_bytes(arena, deep, len, &err);
+  HTILS_TEST_ASSERT(root != null, "512 nested elements did not parse.");
+
+  len = 0;
+  for (u32 i = 0; i < 513; i++) {
+    memcpy(deep + len, "<a>", 3);
+    len += 3;
+  }
+  root = test_xml_parse_bytes(arena, deep, len, &err);
+  HTILS_TEST_ASSERT(root == null && err.message != null,
+                    "513 nested elements were accepted.");
+
+  char wide[4096];
+  u64 pos = 0;
+  pos += (u64)snprintf(wide + pos, sizeof wide - pos, "<r");
+  for (u32 i = 0; i < 100; i++)
+    pos += (u64)snprintf(wide + pos, sizeof wide - pos,
+                         " a%u=\"v%u\"", i, i);
+  pos += (u64)snprintf(wide + pos, sizeof wide - pos, ">");
+  for (u32 i = 0; i < 100; i++)
+    pos += (u64)snprintf(wide + pos, sizeof wide - pos, "<c%u/>", i);
+  pos += (u64)snprintf(wide + pos, sizeof wide - pos, "</r>");
+  root = test_xml_parse_bytes(arena, (u8 *)wide, pos, &err);
+  HTILS_TEST_ASSERT(root && root->as.element.attr_len == 100 &&
+                        root->as.element.child_len == 100,
+                    "Large attribute or child list did not parse.");
+  const string *v99 = xml_attr(root, test_xml_name("a99"));
+  HTILS_TEST_ASSERT(v99 && v99->len == 3 &&
+                        memcmp(v99->base, "v99", 3) == 0,
+                    "Attribute array growth lost the last value.");
+  const xml_node_t *c99 = xml_child(root, test_xml_name("c99"));
+  HTILS_TEST_ASSERT(c99 && c99->as.element.name.len == 3,
+                    "Child array growth lost the last child.");
+
+  return HTILS_TEST_PASS;
+}
+
 int main(int argc, cstr **argv) {
   arena_t *arena = arena_new(MiB(1), KiB(128));
   u32 failures = 0;
@@ -3046,6 +3569,13 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(json_parse_errors);
   HTILS_TEST_RUN(json_write_basic);
   HTILS_TEST_RUN(json_write_failures);
+
+  HTILS_TEST_RUN(xml_parse_basic);
+  HTILS_TEST_RUN(xml_parse_text_entities);
+  HTILS_TEST_RUN(xml_parse_attributes);
+  HTILS_TEST_RUN(xml_parse_encoding);
+  HTILS_TEST_RUN(xml_parse_doctype);
+  HTILS_TEST_RUN(xml_parse_errors);
 
   htils_cli_t *cli =
       cli_new(arena, argc, argv, HTILS_STR("Test cli"),

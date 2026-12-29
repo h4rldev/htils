@@ -170,6 +170,23 @@ object keys keep the first key's position and the last value; integers in the
 \ref json_array_get, and append compact JSON to a \ref string_builder_t with
 \ref json_write.
 
+## XML (\ref htils/xml.h "htils/xml.h")
+
+Available through `HTILS_USE_XML` and `HTILS_USE_ALL`. \ref xml_parse decodes a
+strict XML 1.0 (5th edition) document into an arena-owned \ref xml_node_t tree
+and fills a \ref xml_error_t with the input byte offset and line/column on
+failure. Input may be UTF-8 or UTF-16 little or big endian, detected from a
+byte order mark or an XML declaration; other encodings and XML 1.1 are rejected.
+The XML declaration, comments, and processing instructions are validated and
+discarded, and a `DOCTYPE` declaration including its internal subset is
+validated and skipped without fetching external resources or building an entity
+table. Only predefined entities and decimal or hexadecimal character references
+are expanded, and unknown entities are rejected. Namespaces are kept as raw
+qualified names, attributes are ordered and unique, and mixed content is kept
+as ordered element and coalesced text children. Read attributes with
+\ref xml_attr, the first matching child element with \ref xml_child, and text
+node content with \ref xml_text.
+
 ## Threads (\ref htils/thread.h "htils/thread.h")
 
 Thread-safe builds only. A small platform layer over POSIX threads and Win32:

@@ -119,6 +119,10 @@ documentation.
 
 `htils/json.h` / `htils/json.c`.
 
+> XML
+
+`htils/xml.h` / `htils/xml.c`.
+
 > Threads
 
 `htils/thread.h` / `htils/thread.c` (thread-safe builds only).

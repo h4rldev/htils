@@ -45,6 +45,8 @@
 #include <htils/worker.h>
 #endif // !HTILS_THREAD_SAFE
 
+#include <htils/xml.h>
+
 #endif // !HTILS_USE_ALL
 
 #ifdef HTILS_USE_MUSTHAVES
@@ -121,5 +123,9 @@
 #ifdef HTILS_USE_WORKER
 #include <htils/worker.h>
 #endif // !HTILS_USE_WORKER
+
+#ifdef HTILS_USE_XML
+#include <htils/xml.h>
+#endif // !HTILS_USE_XML
 
 #endif // !HTILS_H
