@@ -74,7 +74,7 @@ htils_dotenv_load parses a `.env` file or a directory containing one and returns
 
 ## JSON (htils/json.h)
 
-Available through `HTILS_USE_JSON` and `HTILS_USE_ALL`. json_parse decodes a strict RFC 8259 document into an arena-owned json_value_t tagged union (null, bool, signed or unsigned integer, real, string, array, object) and fills a json_error_t with the byte offset and line/column on failure. Duplicate object keys keep the first key's position and the last value; integers in the 64-bit signed or unsigned range stay exact, and other numbers become finite `f64`. Read object entries with json_object_get and array elements with json_array_get, and append compact JSON to a string_builder_t with json_write.
+Available through `HTILS_USE_JSON` and `HTILS_USE_ALL`. json_parse decodes a strict RFC 8259 document into an arena-owned json_value_t tagged union (null, bool, signed or unsigned integer, real, string, array, object) and fills a json_error_t with the byte offset and line/column on failure. Duplicate object keys keep the first key's position and the last value; integers in the 64-bit signed or unsigned range stay exact, and other numbers become finite `f64`. json_parse_big and json_parse_jsonc_big preserve integer tokens outside the 64-bit ranges and reals outside the finite `f64` range as JSON_BIG exact tokens instead. Read object entries with json_object_get and array elements with json_array_get, and append compact JSON to a string_builder_t with json_write. json_parse_jsonc additionally accepts line and block comments and single-quoted strings, attaches comments to values, and json_write_jsonc emits those comments back. Strict parsing and json_write are unchanged.
 
 ## XML (htils/xml.h)
 

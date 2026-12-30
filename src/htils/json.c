@@ -24,7 +24,7 @@
 #define JSON_NODE_BLOCK 32u
 
 /** The first capacity of an object's entry array. */
-#define JSON_OBJECT_MIN_CAP 4u
+#define JSON_OBJECT_MIN_CAP 8u
 
 /** The number of entries before an object builds a hash table. */
 #define JSON_OBJECT_TABLE_MIN 8u
@@ -68,12 +68,16 @@ typedef struct json_parser {
   const u8 *base;      /**< Input bytes. */
   u64 len;             /**< Input length in bytes. */
   u64 pos;             /**< Current read offset. */
+  b32 jsonc;           /**< Accept comments and single-quoted strings. */
+  b32 big;             /**< Preserve out-of-range numbers as JSON_BIG. */
   const cstr *message; /**< First error message, or `null`. */
   u64 offset;          /**< First error byte offset. */
   json_value_t *block; /**< Current value block. */
   u64 block_used;      /**< Values used in the current block. */
   u8 *scratch;         /**< Current string slab cursor. */
   u64 scratch_left;    /**< Bytes left in the current string slab. */
+  json_comment_list_t pending; /**< Comments skipped but not attached yet. */
+  u64 pending_cap;             /**< Allocated slots in @c pending. */
 } json_parser_t;
 
 //
@@ -90,9 +94,10 @@ typedef struct json_parser {
 typedef struct json_writer {
   arena_t *arena; /**< Arena used for buffer growth. */
   u8 *base;       /**< Current output buffer. */
-  u64 len;        /**< Bytes written so far. */
-  u64 cap;        /**< Capacity of @c base in bytes. */
+  u8 *cursor;     /**< Next output byte. */
+  u8 *end;        /**< One past the last capacity byte. */
   b32 failed;     /**< Set when the output size overflows. */
+  b32 jsonc;      /**< Emit attached JSONC comments. */
 } json_writer_t;
 
 //
@@ -120,6 +125,19 @@ typedef struct json_write_frame {
   const json_value_t *container; /**< The array or object being written. */
   u64 index;                     /**< The next child index to write. */
 } json_write_frame_t;
+
+//
+//
+//
+
+/**
+ * @brief The comment list selected on a \ref json_value_t.
+ */
+typedef enum json_comment_slot {
+  JSON_COMMENT_SLOT_LEADING,  /**< Comments before the value. */
+  JSON_COMMENT_SLOT_TRAILING, /**< Comments after the value. */
+  JSON_COMMENT_SLOT_INNER,    /**< Comments before a container close. */
+} json_comment_slot_t;
 
 //
 //
@@ -249,6 +267,37 @@ static inline b32 json_word_has_special(u64 word) {
     return true;
 
   if (json_word_has_zero(word ^ UINT64_C(0x2222222222222222)))
+    return true;
+
+  return json_word_has_zero(word ^ UINT64_C(0x5C5C5C5C5C5C5C5C));
+}
+
+//
+//
+//
+
+/**
+ * @brief Checks a word for bytes needing scalar string handling with @c quote.
+ *
+ * @details Matches high-bit bytes, control bytes, @c quote, and backslashes.
+ * The other quote byte is treated as ordinary text.
+ *
+ * @pre @c word is loaded from eight string bytes and @c quote is `"` or `'`.
+ *
+ * @param word The word to inspect.
+ * @param quote The string delimiter byte.
+ *
+ * @return `true` when any byte needs scalar handling.
+ */
+static inline b32 json_word_has_special_quote(u64 word, u8 quote) {
+  if (word & UINT64_C(0x8080808080808080))
+    return true;
+
+  if ((word - UINT64_C(0x2020202020202020)) & UINT64_C(0x8080808080808080))
+    return true;
+
+  u64 quotes = (u64)quote * UINT64_C(0x0101010101010101);
+  if (json_word_has_zero(word ^ quotes))
     return true;
 
   return json_word_has_zero(word ^ UINT64_C(0x5C5C5C5C5C5C5C5C));
@@ -458,37 +507,13 @@ static void json_fail(json_parser_t *p, const cstr *message, u64 offset) {
 //
 
 /**
- * @brief Advances past JSON whitespace.
- *
- * @details Recognizes only the four RFC 8259 whitespace bytes: space, tab,
- * line feed, and carriage return.
- *
- * @pre @c p must be valid and cannot be `null`.
- *
- * @param p The parser state.
- */
-static void json_skip_ws(json_parser_t *p) {
-  while (p->pos < p->len) {
-    u8 c = p->base[p->pos];
-    if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
-      p->pos++;
-    else
-      break;
-  }
-}
-
-//
-//
-//
-
-/**
  * @brief Allocates and initializes one value node.
  *
  * @pre @c p must be valid and cannot be `null`.
  *
  * @param p The parser state.
  *
- * @return The new value node, with an unset payload.
+ * @return The new value node, with an unset payload and no comments.
  */
 static json_value_t *json_new_value(json_parser_t *p) {
   if (p->block == null || p->block_used == JSON_NODE_BLOCK) {
@@ -496,7 +521,9 @@ static json_value_t *json_new_value(json_parser_t *p) {
     p->block_used = 0;
   }
 
-  return &p->block[p->block_used++];
+  json_value_t *value = &p->block[p->block_used++];
+  value->comments = null;
+  return value;
 }
 
 //
@@ -534,6 +561,217 @@ static u8 *json_alloc_string(json_parser_t *p, u64 len) {
 
   base[len] = '\0';
   return base;
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends one pending comment to the parser.
+ *
+ * @pre @c p must be valid and cannot be `null` and the range must be readable.
+ *
+ * @param p The parser state.
+ * @param kind The comment syntax.
+ * @param start The first body byte offset.
+ * @param len The body length in bytes.
+ */
+static void json_pending_append(json_parser_t *p, json_comment_kind_t kind,
+                                u64 start, u64 len) {
+  if (p->pending.len == p->pending_cap) {
+    u64 next_cap = p->pending_cap ? p->pending_cap * 2u : 4u;
+    json_comment_t *next = arena_alloc(p->arena, json_comment_t, next_cap);
+    if (p->pending.len > 0)
+      memcpy(next, p->pending.items, p->pending.len * sizeof(json_comment_t));
+
+    p->pending.items = next;
+    p->pending_cap = next_cap;
+  }
+
+  u8 *base = json_alloc_string(p, len);
+  if (len > 0)
+    memcpy(base, p->base + start, len);
+
+  json_comment_t *comment = &p->pending.items[p->pending.len++];
+  comment->kind = kind;
+  comment->text.base = base;
+  comment->text.len = len;
+}
+
+//
+//
+//
+
+/**
+ * @brief Moves pending comments onto a value's selected list.
+ *
+ * @pre @c p and @c value must be valid and cannot be `null`.
+ *
+ * @param p The parser state.
+ * @param value The value receiving the comments.
+ * @param slot The list to attach them to.
+ */
+static void json_take_pending(json_parser_t *p, json_value_t *value,
+                              json_comment_slot_t slot) {
+  if (p->pending.len == 0)
+    return;
+
+  if (value->comments == null) {
+    value->comments = arena_alloc(p->arena, json_comments_t, 1);
+    *value->comments = (json_comments_t){0};
+  }
+
+  json_comment_list_t *list = &value->comments->leading;
+  if (slot == JSON_COMMENT_SLOT_TRAILING)
+    list = &value->comments->trailing;
+  else if (slot == JSON_COMMENT_SLOT_INNER)
+    list = &value->comments->inner;
+
+  *list = p->pending;
+  p->pending = (json_comment_list_t){0};
+  p->pending_cap = 0;
+}
+
+//
+//
+//
+
+/**
+ * @brief Allocates a value node and attaches pending leading comments.
+ *
+ * @pre @c p must be valid and cannot be `null`.
+ *
+ * @param p The parser state.
+ *
+ * @return The new value node, with an unset payload.
+ */
+static inline json_value_t *json_new_annotated_value(json_parser_t *p) {
+  json_value_t *value = json_new_value(p);
+  if (p->pending.len != 0)
+    json_take_pending(p, value, JSON_COMMENT_SLOT_LEADING);
+
+  return value;
+}
+
+//
+//
+//
+
+/**
+ * @brief Advances past JSON whitespace and JSONC comments.
+ *
+ * @details In strict mode recognizes only the four RFC 8259 whitespace
+ * bytes: space, tab, line feed, and carriage return. In JSONC mode it also
+ * skips and captures `//` line comments and non-nested C-style block comments.
+ *
+ * @pre @c p must be valid and cannot be `null`.
+ *
+ * @param p The parser state.
+ */
+static void json_skip_ws_jsonc(json_parser_t *p) {
+  for (;;) {
+    while (p->pos < p->len) {
+      u8 c = p->base[p->pos];
+      if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+        p->pos++;
+      else
+        break;
+    }
+
+    if (p->pos + 1u >= p->len || p->base[p->pos] != '/')
+      return;
+
+    u8 next = p->base[p->pos + 1u];
+    if (next == '/') {
+      u64 body = p->pos + 2u;
+      u64 end = body;
+      while (end < p->len && p->base[end] != '\n' && p->base[end] != '\r')
+        end++;
+
+      json_pending_append(p, JSON_COMMENT_LINE, body, end - body);
+      p->pos = end;
+      continue;
+    }
+
+    if (next == '*') {
+      u64 comment_start = p->pos;
+      u64 body = p->pos + 2u;
+      u64 end = body;
+      while (end + 1u < p->len &&
+             !(p->base[end] == '*' && p->base[end + 1u] == '/'))
+        end++;
+
+      if (end + 1u >= p->len) {
+        json_fail(p, "unterminated block comment", comment_start);
+        p->pos = p->len;
+        return;
+      }
+
+      json_pending_append(p, JSON_COMMENT_BLOCK, body, end - body);
+      p->pos = end + 2u;
+      continue;
+    }
+
+    return;
+  }
+}
+
+//
+//
+//
+
+/**
+ * @brief Advances past whitespace and JSONC comments from the slow path.
+ *
+ * @details Used when the current byte is one of the four RFC 8259 whitespace
+ * bytes. After skipping whitespace it delegates to
+ * \ref json_skip_ws_jsonc() in JSONC mode when a slash starts a comment.
+ *
+ * @pre @c p must be valid and cannot be `null`.
+ *
+ * @param p The parser state.
+ */
+static void json_skip_ws_slow(json_parser_t *p) {
+  while (p->pos < p->len) {
+    u8 c = p->base[p->pos];
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+      p->pos++;
+    else
+      break;
+  }
+
+  if (p->jsonc && p->pos + 1u < p->len && p->base[p->pos] == '/')
+    json_skip_ws_jsonc(p);
+}
+
+//
+//
+//
+
+/**
+ * @brief Advances past JSON whitespace and JSONC comments in the common case.
+ *
+ * @details Bytes above space return immediately unless JSONC mode sees a slash
+ * followed by another byte. Whitespace delegates to \ref json_skip_ws_slow().
+ *
+ * @pre @c p must be valid and cannot be `null`.
+ *
+ * @param p The parser state.
+ */
+static inline void json_skip_ws(json_parser_t *p) {
+  if (p->pos >= p->len)
+    return;
+
+  u8 c = p->base[p->pos];
+  if (c > 0x20u) {
+    if (p->jsonc && c == '/' && p->pos + 1u < p->len)
+      json_skip_ws_jsonc(p);
+    return;
+  }
+
+  if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+    json_skip_ws_slow(p);
 }
 
 //
@@ -605,20 +843,22 @@ static inline void json_copy_bytes(u8 *dst, const u8 *src, u64 len) {
 //
 
 /**
- * @brief Parses a JSON string containing escapes, UTF-8, or errors.
+ * @brief Parses a JSONC string containing escapes, UTF-8, or errors.
  *
  * @details Validates escapes and UTF-8, then decodes into the exact-size
- * arena buffer.
+ * arena buffer. The active quote byte may be `"` or `'`.
  *
- * @pre @c p must be valid, @c p->pos must point at `"`, and @c out cannot be
- * `null`.
+ * @pre @c p must be valid, @c p->pos must point at @c quote, @c quote must be
+ * `"` or `'`, and @c out cannot be `null`.
  *
  * @param p The parser state.
+ * @param quote The string delimiter byte.
  * @param out The decoded string.
  *
  * @return `true` on success, or `false` with the parser error set.
  */
-static b32 json_parse_string_slow(json_parser_t *p, string *out) {
+static b32 json_parse_string_slow_full(json_parser_t *p, u8 quote,
+                                       string *out) {
   u64 start = p->pos + 1u;
   u64 i = start;
 
@@ -626,7 +866,7 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
     while (i + 8u <= p->len) {
       u64 word;
       memcpy(&word, p->base + i, sizeof word);
-      if (json_word_has_special(word))
+      if (json_word_has_special_quote(word, quote))
         break;
 
       i += 8u;
@@ -634,7 +874,7 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
 
     while (i < p->len) {
       u8 c = p->base[i];
-      if (c == '"' || c == '\\' || c < 0x20u || c >= 0x80u)
+      if (c == quote || c == '\\' || c < 0x20u || c >= 0x80u)
         break;
       i++;
     }
@@ -645,7 +885,7 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
     }
 
     u8 c = p->base[i];
-    if (c == '"') {
+    if (c == quote) {
       u64 len = i - start;
       u8 *buf = json_alloc_string(p, len);
       if (len > 0)
@@ -678,7 +918,7 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
   u64 scan = i;
   while (scan < p->len) {
     u8 c = p->base[scan];
-    if (c == '"')
+    if (c == quote)
       break;
 
     if (c < 0x20) {
@@ -693,8 +933,8 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
       }
 
       u8 e = p->base[scan + 1u];
-      if (e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' ||
-          e == 'n' || e == 'r' || e == 't')
+      if (e == quote || e == '"' || e == '\\' || e == '/' || e == 'b' ||
+          e == 'f' || e == 'n' || e == 'r' || e == 't')
         scan += 2u;
       else if (e == 'u') {
         if (scan + 5u >= p->len) {
@@ -754,6 +994,10 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
     switch (e) {
     case '"':
       buf[o++] = '"';
+      break;
+
+    case '\'':
+      buf[o++] = '\'';
       break;
 
     case '\\':
@@ -845,27 +1089,210 @@ static b32 json_parse_string_slow(json_parser_t *p, string *out) {
 //
 
 /**
- * @brief Parses a JSON string and decodes its escapes.
+ * @brief Parses an escaped, non-ASCII, or long JSONC string.
  *
- * @details Plain ASCII strings without escapes are scanned with word-wide
- * checks, allocated, and copied in one step. Anything else falls back to
- * \ref json_parse_string_slow().
+ * @details Decodes escapes and UTF-8 in one pass while the current string slab
+ * has room. Errors, unpaired surrogates, and strings that outgrow the slab
+ * fall back to \ref json_parse_string_slow_full() with the parser state
+ * untouched until a string is committed.
  *
- * @pre @c p must be valid, @c p->pos must point at `"`, and @c out cannot be
- * `null`.
+ * @pre @c p must be valid, @c p->pos must point at @c quote, @c quote must be
+ * `"` or `'`, and @c out cannot be `null`.
  *
  * @param p The parser state.
+ * @param quote The string delimiter byte.
  * @param out The decoded string.
  *
  * @return `true` on success, or `false` with the parser error set.
  */
-static inline b32 json_parse_string(json_parser_t *p, string *out) {
+static b32 json_parse_string_slow(json_parser_t *p, u8 quote, string *out) {
+  u64 start = p->pos + 1u;
+  u64 i = start;
+  u64 len = 0;
+  u8 *dst = p->scratch;
+
+  for (;;) {
+    if (i >= p->len)
+      return json_parse_string_slow_full(p, quote, out);
+
+    u8 c = p->base[i];
+    if (c == quote) {
+      if (len >= p->scratch_left)
+        return json_parse_string_slow_full(p, quote, out);
+
+      dst[len] = '\0';
+      p->scratch += len + 1u;
+      p->scratch_left -= len + 1u;
+      out->base = dst;
+      out->len = len;
+      p->pos = i + 1u;
+      return true;
+    }
+
+    if (c == '\\') {
+      if (i + 1u >= p->len)
+        return json_parse_string_slow_full(p, quote, out);
+
+      u8 e = p->base[i + 1u];
+      if (e == 'u') {
+        if (i + 5u >= p->len)
+          return json_parse_string_slow_full(p, quote, out);
+
+        for (u64 k = 2u; k < 6u; k++)
+          if (!json_is_hex(p->base[i + k]))
+            return json_parse_string_slow_full(p, quote, out);
+
+        u32 cp = json_read_hex4(p, i + 2u);
+        u64 adv = 6u;
+        if (cp >= 0xD800u && cp <= 0xDBFFu) {
+          if (i + 11u >= p->len || p->base[i + 6u] != '\\' ||
+              p->base[i + 7u] != 'u')
+            return json_parse_string_slow_full(p, quote, out);
+
+          for (u64 k = 8u; k < 12u; k++)
+            if (!json_is_hex(p->base[i + k]))
+              return json_parse_string_slow_full(p, quote, out);
+
+          u32 low = json_read_hex4(p, i + 8u);
+          if (low < 0xDC00u || low > 0xDFFFu)
+            return json_parse_string_slow_full(p, quote, out);
+
+          cp = 0x10000u + ((cp - 0xD800u) << 10) + (low - 0xDC00u);
+          adv = 12u;
+        } else if (cp >= 0xDC00u && cp <= 0xDFFFu)
+          return json_parse_string_slow_full(p, quote, out);
+
+        u64 need = cp <= 0x7Fu     ? 1u
+                   : cp <= 0x7FFu  ? 2u
+                   : cp <= 0xFFFFu ? 3u
+                                   : 4u;
+        if (len + need >= p->scratch_left)
+          return json_parse_string_slow_full(p, quote, out);
+
+        if (cp <= 0x7Fu)
+          dst[len++] = (u8)cp;
+        else if (cp <= 0x7FFu) {
+          dst[len++] = (u8)(0xC0u | (cp >> 6));
+          dst[len++] = (u8)(0x80u | (cp & 0x3Fu));
+        } else if (cp <= 0xFFFFu) {
+          dst[len++] = (u8)(0xE0u | (cp >> 12));
+          dst[len++] = (u8)(0x80u | ((cp >> 6) & 0x3Fu));
+          dst[len++] = (u8)(0x80u | (cp & 0x3Fu));
+        } else {
+          dst[len++] = (u8)(0xF0u | (cp >> 18));
+          dst[len++] = (u8)(0x80u | ((cp >> 12) & 0x3Fu));
+          dst[len++] = (u8)(0x80u | ((cp >> 6) & 0x3Fu));
+          dst[len++] = (u8)(0x80u | (cp & 0x3Fu));
+        }
+
+        i += adv;
+        continue;
+      }
+
+      u8 decoded;
+      if (e == quote)
+        decoded = quote;
+      else {
+        switch (e) {
+        case '"':
+          decoded = '"';
+          break;
+
+        case '\\':
+          decoded = '\\';
+          break;
+
+        case '/':
+          decoded = '/';
+          break;
+
+        case 'b':
+          decoded = '\b';
+          break;
+
+        case 'f':
+          decoded = '\f';
+          break;
+
+        case 'n':
+          decoded = '\n';
+          break;
+
+        case 'r':
+          decoded = '\r';
+          break;
+
+        case 't':
+          decoded = '\t';
+          break;
+
+        default:
+          return json_parse_string_slow_full(p, quote, out);
+        }
+      }
+
+      if (len + 1u >= p->scratch_left)
+        return json_parse_string_slow_full(p, quote, out);
+
+      dst[len++] = decoded;
+      i += 2u;
+      continue;
+    }
+
+    if (c < 0x20u)
+      return json_parse_string_slow_full(p, quote, out);
+
+    if (c < 0x80u) {
+      if (len + 1u >= p->scratch_left)
+        return json_parse_string_slow_full(p, quote, out);
+
+      dst[len++] = c;
+      i++;
+      continue;
+    }
+
+    u64 seq = json_utf8_len(p->base + i, p->len - i);
+    if (seq == 0)
+      return json_parse_string_slow_full(p, quote, out);
+
+    if (len + seq >= p->scratch_left)
+      return json_parse_string_slow_full(p, quote, out);
+
+    for (u64 k = 0; k < seq; k++)
+      dst[len++] = p->base[i + k];
+
+    i += seq;
+  }
+}
+
+//
+//
+//
+
+/**
+ * @brief Parses a plain ASCII JSONC string with word-wide checks.
+ *
+ * @details Scans for the closing quote, then allocates and copies the string
+ * in one step. Escapes, non-ASCII bytes, control bytes, and malformed input
+ * fall back to \ref json_parse_string_slow().
+ *
+ * @pre @c p must be valid, @c p->pos must point at @c quote, @c quote must be
+ * `"` or `'`, and @c out cannot be `null`.
+ *
+ * @param p The parser state.
+ * @param quote The string delimiter byte.
+ * @param out The decoded string.
+ *
+ * @return `true` on success, or `false` with the parser error set.
+ */
+static inline b32 json_parse_string_long(json_parser_t *p, u8 quote,
+                                         string *out) {
   u64 start = p->pos + 1u;
   u64 i = start;
   while (i + 8u <= p->len) {
     u64 word;
     memcpy(&word, p->base + i, sizeof word);
-    if (json_word_has_special(word))
+    if (json_word_has_special_quote(word, quote))
       break;
 
     i += 8u;
@@ -873,13 +1300,13 @@ static inline b32 json_parse_string(json_parser_t *p, string *out) {
 
   while (i < p->len) {
     u8 c = p->base[i];
-    if (c == '"' || c == '\\' || c < 0x20u || c >= 0x80u)
+    if (c == quote || c == '\\' || c < 0x20u || c >= 0x80u)
       break;
 
     i++;
   }
 
-  if (i < p->len && p->base[i] == '"') {
+  if (i < p->len && p->base[i] == quote) {
     u64 len = i - start;
     u8 *buf = json_alloc_string(p, len);
     if (len > 0)
@@ -891,7 +1318,62 @@ static inline b32 json_parse_string(json_parser_t *p, string *out) {
     return true;
   }
 
-  return json_parse_string_slow(p, out);
+  return json_parse_string_slow(p, quote, out);
+}
+
+//
+//
+//
+
+/**
+ * @brief Parses a string, copying plain ASCII directly into the string slab.
+ *
+ * @details Scans and copies plain ASCII in one pass while room remains in the
+ * current slab. Escapes and non-ASCII bytes use the slow path; strings that
+ * outgrow the slab use the word-wide path.
+ *
+ * @pre @c p must be valid, @c p->pos must point at @c quote, @c quote must be
+ * `"` or `'`, and @c out cannot be `null`.
+ *
+ * @param p The parser state.
+ * @param quote The string delimiter byte.
+ * @param out The decoded string.
+ *
+ * @return `true` on success, or `false` with the parser error set.
+ */
+static inline b32 json_parse_string(json_parser_t *p, u8 quote, string *out) {
+  u64 start = p->pos + 1u;
+  u64 i = start;
+  u64 len = 0;
+  u8 *dst = p->scratch;
+
+  for (;;) {
+    if (i >= p->len)
+      return json_parse_string_slow(p, quote, out);
+
+    u8 c = p->base[i];
+    if (c == quote) {
+      if (len >= p->scratch_left)
+        return json_parse_string_long(p, quote, out);
+
+      dst[len] = '\0';
+      p->scratch += len + 1u;
+      p->scratch_left -= len + 1u;
+      out->base = dst;
+      out->len = len;
+      p->pos = i + 1u;
+      return true;
+    }
+
+    if (c == '\\' || c < 0x20u || c >= 0x80u)
+      return json_parse_string_slow(p, quote, out);
+
+    if (len + 1u >= p->scratch_left)
+      return json_parse_string_long(p, quote, out);
+
+    dst[len++] = c;
+    i++;
+  }
 }
 
 //
@@ -1018,19 +1500,22 @@ static b32 json_parse_real_fast(const u8 *bytes, u64 len, f64 *out) {
  * @brief Converts a number token slice to a real number.
  *
  * @details Copies the token to a small stack buffer, calls `strtod()`, and
- * rejects non-finite results. The JSON grammar has already been validated.
+ * reports non-finite results. The JSON grammar has already been validated.
  *
- * @pre @c p must be valid and @c start <= @c end <= @c p->len.
+ * @pre @c p must be valid, @c start <= @c end <= @c p->len, and
+ * @c out_of_range cannot be `null`.
  *
  * @param p The parser state.
  * @param start The first byte of the token.
  * @param end The one-past-last byte of the token.
  * @param out Receives the converted value.
+ * @param out_of_range Receives whether the value was out of range.
  *
- * @return `true` on success, or `false` with the parser error set.
+ * @return `true` on success, or `false` on an error or out-of-range value.
  */
-static b32 json_parse_real_token(json_parser_t *p, u64 start, u64 end,
-                                 f64 *out) {
+static b32 json_parse_real_token(json_parser_t *p, u64 start, u64 end, f64 *out,
+                                 b32 *out_of_range) {
+  *out_of_range = false;
   u64 len = end - start;
   if (json_parse_real_fast(p->base + start, len, out))
     return true;
@@ -1052,7 +1537,7 @@ static b32 json_parse_real_token(json_parser_t *p, u64 start, u64 end,
   }
 
   if (!(value <= DBL_MAX && value >= -DBL_MAX)) {
-    json_fail(p, "number out of range", start);
+    *out_of_range = true;
     return false;
   }
 
@@ -1065,10 +1550,44 @@ static b32 json_parse_real_token(json_parser_t *p, u64 start, u64 end,
 //
 
 /**
+ * @brief Stores a validated number token as an exact JSON_BIG value.
+ *
+ * @pre @c p must be valid, @c out cannot be `null`, and @c start <= @c end <=
+ * @c p->len.
+ *
+ * @param p The parser state.
+ * @param out Receives the big number value.
+ * @param start The first byte of the token.
+ * @param end The one-past-last byte of the token.
+ *
+ * @return `true` on success, or `false` with the parser error set.
+ */
+static b32 json_store_big(json_parser_t *p, json_value_t *out, u64 start,
+                          u64 end) {
+  u64 len = end - start;
+  if (len >= JSON_MAX_NUMBER) {
+    json_fail(p, "number is too long", start);
+    return false;
+  }
+
+  u8 *base = json_alloc_string(p, len);
+  memcpy(base, p->base + start, len);
+  out->type = JSON_BIG;
+  out->as.big = (string){.base = base, .len = len};
+  p->pos = end;
+  return true;
+}
+
+//
+//
+//
+
+/**
  * @brief Parses a JSON number following the RFC 8259 grammar.
  *
  * @details Integer tokens that fit in `i64` or `u64` stay exact integers;
- * fractions, exponents, and out-of-range integers become finite doubles.
+ * fractions and exponents become finite doubles. In big-number mode, tokens
+ * outside those ranges are preserved exactly as \ref JSON_BIG instead.
  *
  * @pre @c p must be valid, @c p->pos must point at `-` or a digit, and
  * @c out cannot be `null`.
@@ -1093,6 +1612,8 @@ static b32 json_parse_number(json_parser_t *p, json_value_t *out) {
     }
   }
 
+  u64 magnitude = 0;
+  b32 overflow = false;
   if (p->base[i] == '0') {
     i++;
 
@@ -1101,9 +1622,17 @@ static b32 json_parse_number(json_parser_t *p, json_value_t *out) {
       return false;
     }
   } else if (p->base[i] >= '1' && p->base[i] <= '9') {
+    magnitude = (u64)(p->base[i] - '0');
     i++;
-    while (i < p->len && json_is_digit(p->base[i]))
+    while (i < p->len && json_is_digit(p->base[i])) {
+      u64 d = (u64)(p->base[i] - '0');
+      if (magnitude > (UINT64_MAX - d) / 10u)
+        overflow = true;
+      else
+        magnitude = magnitude * 10u + d;
+
       i++;
+    }
   } else {
     json_fail(p, "invalid number", i);
     return false;
@@ -1140,19 +1669,6 @@ static b32 json_parse_number(json_parser_t *p, json_value_t *out) {
   }
 
   if (!is_real) {
-    u64 digits = start + (negative ? 1u : 0u);
-    u64 magnitude = 0;
-    b32 overflow = false;
-    for (u64 k = digits; k < i; k++) {
-      u64 d = (u64)(p->base[k] - '0');
-      if (magnitude > (UINT64_MAX - d) / 10u) {
-        overflow = true;
-        break;
-      }
-
-      magnitude = magnitude * 10u + d;
-    }
-
     if (!overflow) {
       if (negative) {
         if (magnitude <= (u64)INT64_MAX) {
@@ -1182,11 +1698,22 @@ static b32 json_parse_number(json_parser_t *p, json_value_t *out) {
         return true;
       }
     }
+
+    if (p->big)
+      return json_store_big(p, out, start, i);
   }
 
   f64 value = 0.0;
-  if (!json_parse_real_token(p, start, i, &value))
+  b32 out_of_range = false;
+  if (!json_parse_real_token(p, start, i, &value, &out_of_range)) {
+    if (out_of_range && p->big)
+      return json_store_big(p, out, start, i);
+
+    if (out_of_range)
+      json_fail(p, "number out of range", start);
+
     return false;
+  }
 
   out->type = JSON_REAL;
   out->as.real = value;
@@ -1309,8 +1836,38 @@ static u64 json_hash_key(const string *key) {
  * @return `true` when both keys have the same length and bytes.
  */
 static inline b32 json_key_equal(const string *a, const string *b) {
-  return a->len == b->len &&
-         (a->len == 0 || memcmp(a->base, b->base, a->len) == 0);
+  u64 len = a->len;
+  if (len != b->len)
+    return false;
+
+  const u8 *x = a->base;
+  const u8 *y = b->base;
+  if (len >= 16u)
+    return memcmp(x, y, len) == 0;
+
+  if (len >= 8u) {
+    u64 xh, xl, yh, yl;
+    memcpy(&xh, x, sizeof xh);
+    memcpy(&xl, x + len - sizeof xl, sizeof xl);
+    memcpy(&yh, y, sizeof yh);
+    memcpy(&yl, y + len - sizeof yl, sizeof yl);
+    return xh == yh && xl == yl;
+  }
+
+  if (len >= 4u) {
+    u32 xh, xl, yh, yl;
+    memcpy(&xh, x, sizeof xh);
+    memcpy(&xl, x + len - sizeof xl, sizeof xl);
+    memcpy(&yh, y, sizeof yh);
+    memcpy(&yl, y + len - sizeof yl, sizeof yl);
+    return xh == yh && xl == yl;
+  }
+
+  for (u64 i = 0; i < len; i++)
+    if (x[i] != y[i])
+      return false;
+
+  return true;
 }
 
 //
@@ -1489,7 +2046,7 @@ static json_value_t *json_parse_array(json_parser_t *p, u64 depth) {
   }
 
   p->pos++;
-  json_value_t *value = json_new_value(p);
+  json_value_t *value = json_new_annotated_value(p);
   value->type = JSON_ARRAY;
 
   json_value_t **items = null;
@@ -1498,6 +2055,7 @@ static json_value_t *json_parse_array(json_parser_t *p, u64 depth) {
 
   json_skip_ws(p);
   if (p->pos < p->len && p->base[p->pos] == ']') {
+    json_take_pending(p, value, JSON_COMMENT_SLOT_INNER);
     p->pos++;
     value->as.array.items = null;
     value->as.array.len = 0;
@@ -1517,6 +2075,7 @@ static json_value_t *json_parse_array(json_parser_t *p, u64 depth) {
     }
 
     if (p->base[p->pos] == ',') {
+      json_take_pending(p, item, JSON_COMMENT_SLOT_TRAILING);
       p->pos++;
       json_skip_ws(p);
       if (p->pos < p->len && p->base[p->pos] == ']') {
@@ -1528,6 +2087,7 @@ static json_value_t *json_parse_array(json_parser_t *p, u64 depth) {
     }
 
     if (p->base[p->pos] == ']') {
+      json_take_pending(p, value, JSON_COMMENT_SLOT_INNER);
       p->pos++;
       break;
     }
@@ -1568,7 +2128,7 @@ static json_value_t *json_parse_object(json_parser_t *p, u64 depth) {
   }
 
   p->pos++;
-  json_value_t *value = json_new_value(p);
+  json_value_t *value = json_new_annotated_value(p);
   value->type = JSON_OBJECT;
 
   json_object_block_t *block = null;
@@ -1576,6 +2136,7 @@ static json_value_t *json_parse_object(json_parser_t *p, u64 depth) {
 
   json_skip_ws(p);
   if (p->pos < p->len && p->base[p->pos] == '}') {
+    json_take_pending(p, value, JSON_COMMENT_SLOT_INNER);
     p->pos++;
     value->as.object.entries = null;
     value->as.object.len = 0;
@@ -1589,13 +2150,14 @@ static json_value_t *json_parse_object(json_parser_t *p, u64 depth) {
       return null;
     }
 
-    if (p->base[p->pos] != '"') {
+    u8 quote = p->base[p->pos];
+    if (quote != '"' && !(p->jsonc && quote == '\'')) {
       json_fail(p, "expected string key in object", p->pos);
       return null;
     }
 
     string key;
-    if (!json_parse_string(p, &key))
+    if (!json_parse_string(p, quote, &key))
       return null;
 
     json_skip_ws(p);
@@ -1635,6 +2197,7 @@ static json_value_t *json_parse_object(json_parser_t *p, u64 depth) {
     }
 
     if (p->base[p->pos] == ',') {
+      json_take_pending(p, entry_value, JSON_COMMENT_SLOT_TRAILING);
       p->pos++;
       json_skip_ws(p);
       if (p->pos < p->len && p->base[p->pos] == '}') {
@@ -1646,6 +2209,7 @@ static json_value_t *json_parse_object(json_parser_t *p, u64 depth) {
     }
 
     if (p->base[p->pos] == '}') {
+      json_take_pending(p, value, JSON_COMMENT_SLOT_INNER);
       p->pos++;
       break;
     }
@@ -1671,6 +2235,29 @@ static json_value_t *json_parse_value(json_parser_t *p, u64 depth) {
   }
 
   u8 c = p->base[p->pos];
+  if (c == '"' || (p->jsonc && c == '\'')) {
+    json_value_t *value = json_new_annotated_value(p);
+    value->type = JSON_STRING;
+    if (!json_parse_string(p, c, &value->as.string))
+      return null;
+
+    return value;
+  }
+
+  if (c == '-' || json_is_digit(c)) {
+    json_value_t *value = json_new_annotated_value(p);
+    if (!json_parse_number(p, value))
+      return null;
+
+    return value;
+  }
+
+  if (c == '{')
+    return json_parse_object(p, depth);
+
+  if (c == '[')
+    return json_parse_array(p, depth);
+
   if (c == 'n') {
     if (p->len - p->pos < 4u || memcmp(p->base + p->pos, "null", 4u) != 0) {
       json_fail(p, "invalid literal", p->pos);
@@ -1678,7 +2265,7 @@ static json_value_t *json_parse_value(json_parser_t *p, u64 depth) {
     }
 
     p->pos += 4u;
-    json_value_t *value = json_new_value(p);
+    json_value_t *value = json_new_annotated_value(p);
     value->type = JSON_NULL;
     return value;
   }
@@ -1690,7 +2277,7 @@ static json_value_t *json_parse_value(json_parser_t *p, u64 depth) {
     }
 
     p->pos += 4u;
-    json_value_t *value = json_new_value(p);
+    json_value_t *value = json_new_annotated_value(p);
     value->type = JSON_BOOL;
     value->as.boolean = true;
     return value;
@@ -1703,32 +2290,9 @@ static json_value_t *json_parse_value(json_parser_t *p, u64 depth) {
     }
 
     p->pos += 5u;
-    json_value_t *value = json_new_value(p);
+    json_value_t *value = json_new_annotated_value(p);
     value->type = JSON_BOOL;
     value->as.boolean = false;
-    return value;
-  }
-
-  if (c == '"') {
-    json_value_t *value = json_new_value(p);
-    value->type = JSON_STRING;
-    if (!json_parse_string(p, &value->as.string))
-      return null;
-
-    return value;
-  }
-
-  if (c == '[')
-    return json_parse_array(p, depth);
-
-  if (c == '{')
-    return json_parse_object(p, depth);
-
-  if (c == '-' || json_is_digit(c)) {
-    json_value_t *value = json_new_value(p);
-    if (!json_parse_number(p, value))
-      return null;
-
     return value;
   }
 
@@ -1791,26 +2355,32 @@ static void json_set_error_location(json_error_t *err, const json_parser_t *p,
 //
 
 /**
- * @brief Grows the writer buffer until at least @c extra bytes fit.
+ * @brief Grows the writer buffer for additional bytes.
  *
  * @pre @c w must be valid and cannot be `null`.
  *
  * @param w The writer state.
- * @param extra The additional bytes needed after @c w->len.
+ * @param extra The additional bytes needed after @c w->cursor.
  *
  * @return `true` when capacity was made available, otherwise `false`.
  */
 static b32 json_writer_grow(json_writer_t *w, u64 extra) {
-  if (extra > UINT64_MAX - w->len) {
+  if (w->failed)
+    return false;
+
+  u64 len = (u64)(w->cursor - w->base);
+  if (extra > UINT64_MAX - len) {
     w->failed = true;
+    w->end = w->cursor;
     return false;
   }
 
-  u64 need = w->len + extra;
-  if (need <= w->cap)
+  u64 need = len + extra;
+  u64 old_cap = (u64)(w->end - w->base);
+  if (need <= old_cap)
     return true;
 
-  u64 cap = w->cap ? w->cap : 16u;
+  u64 cap = old_cap ? old_cap : 16u;
   while (cap < need) {
     if (cap > UINT64_MAX / 2u) {
       cap = need;
@@ -1821,11 +2391,12 @@ static b32 json_writer_grow(json_writer_t *w, u64 extra) {
   }
 
   u8 *base = arena_alloc(w->arena, u8, cap);
-  if (w->len > 0)
-    memcpy(base, w->base, w->len);
+  if (len > 0)
+    memcpy(base, w->base, len);
 
   w->base = base;
-  w->cap = cap;
+  w->cursor = base + len;
+  w->end = base + cap;
   return true;
 }
 
@@ -1844,10 +2415,8 @@ static b32 json_writer_grow(json_writer_t *w, u64 extra) {
  * @return `true` when room is available, otherwise `false`.
  */
 static inline b32 json_ensure(json_writer_t *w, u64 extra) {
-  if (extra <= w->cap - w->len && !w->failed)
+  if (extra <= (u64)(w->end - w->cursor))
     return true;
-  if (w->failed)
-    return false;
 
   return json_writer_grow(w, extra);
 }
@@ -1870,8 +2439,8 @@ static inline void json_emit(json_writer_t *w, const u8 *bytes, u64 len) {
   if (len == 0 || !json_ensure(w, len))
     return;
 
-  memcpy(w->base + w->len, bytes, len);
-  w->len += len;
+  json_copy_bytes(w->cursor, bytes, len);
+  w->cursor += len;
 }
 
 //
@@ -1890,7 +2459,7 @@ static inline void json_emit_byte(json_writer_t *w, u8 byte) {
   if (!json_ensure(w, 1u))
     return;
 
-  w->base[w->len++] = byte;
+  *w->cursor++ = byte;
 }
 
 //
@@ -1912,6 +2481,73 @@ static inline void json_emit_byte(json_writer_t *w, u8 byte) {
  */
 static b32 json_emit_string_slow(json_writer_t *w, const string *str) {
   static const cstr hex[] = "0123456789abcdef";
+
+  if (str->len <= 64u) {
+    if (!json_ensure(w, str->len * 6u + 2u))
+      return false;
+
+    u8 *out = w->cursor;
+    *out++ = '"';
+    for (u64 i = 0; i < str->len; i++) {
+      u8 c = str->base[i];
+      if (c == '"' || c == '\\') {
+        *out++ = '\\';
+        *out++ = c;
+      } else if (c < 0x20u) {
+        const cstr *named = null;
+        switch (c) {
+        case '\b':
+          named = "\\b";
+          break;
+
+        case '\f':
+          named = "\\f";
+          break;
+
+        case '\n':
+          named = "\\n";
+          break;
+
+        case '\r':
+          named = "\\r";
+          break;
+
+        case '\t':
+          named = "\\t";
+          break;
+
+        default:
+          break;
+        }
+
+        if (named != null) {
+          *out++ = (u8)named[0];
+          *out++ = (u8)named[1];
+        } else {
+          *out++ = '\\';
+          *out++ = 'u';
+          *out++ = '0';
+          *out++ = '0';
+          *out++ = (u8)hex[(c >> 4) & 0x0Fu];
+          *out++ = (u8)hex[c & 0x0Fu];
+        }
+      } else if (c >= 0x80u) {
+        u64 seq = json_utf8_len(str->base + i, str->len - i);
+        if (seq == 0)
+          return false;
+
+        for (u64 k = 0; k < seq; k++)
+          *out++ = str->base[i + k];
+
+        i += seq - 1u;
+      } else
+        *out++ = c;
+    }
+
+    *out++ = '"';
+    w->cursor = out;
+    return true;
+  }
 
   json_emit_byte(w, '"');
   u64 chunk = 0;
@@ -1990,11 +2626,10 @@ static b32 json_emit_string_slow(json_writer_t *w, const string *str) {
 //
 
 /**
- * @brief Appends an escaped JSON string, including quotes.
+ * @brief Appends a plain or escaped JSON string, including quotes.
  *
- * @details Plain ASCII strings use a word-at-a-time scan, one reserve, and
- * one copy. Strings needing escapes or UTF-8 validation fall back to
- * \ref json_emit_string_slow().
+ * @details Scans for bytes needing escapes with word-wide checks, then either
+ * copies in one step or falls back to \ref json_emit_string_slow().
  *
  * @pre @c w and @c str must be valid and cannot be `null`.
  *
@@ -2003,7 +2638,7 @@ static b32 json_emit_string_slow(json_writer_t *w, const string *str) {
  *
  * @return `true` on success, or `false` on invalid UTF-8.
  */
-static inline b32 json_emit_string(json_writer_t *w, const string *str) {
+static inline b32 json_emit_string_long(json_writer_t *w, const string *str) {
   u64 scan = 0;
   while (scan + 8u <= str->len) {
     u64 word;
@@ -2035,14 +2670,53 @@ static inline b32 json_emit_string(json_writer_t *w, const string *str) {
   if (!json_ensure(w, str->len + 2u))
     return false;
 
-  u8 *out = w->base + w->len;
+  u8 *out = w->cursor;
   out[0] = '"';
   if (str->len > 0)
-    memcpy(out + 1, str->base, str->len);
+    json_copy_bytes(out + 1, str->base, str->len);
 
   out[str->len + 1] = '"';
-  w->len += str->len + 2u;
+  w->cursor += str->len + 2u;
   return true;
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends an escaped JSON string, including quotes.
+ *
+ * @details Short strings are scanned and copied into the output buffer in
+ * one pass when room is already available. Longer strings and escapes use the
+ * word scan and slow path.
+ *
+ * @pre @c w and @c str must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param str The string to escape.
+ *
+ * @return `true` on success, or `false` on invalid UTF-8.
+ */
+static inline b32 json_emit_string(json_writer_t *w, const string *str) {
+  u64 len = str->len;
+  if (len < 32u && (u64)(w->end - w->cursor) >= len + 2u) {
+    u8 *out = w->cursor;
+    out[0] = '"';
+    for (u64 i = 0; i < len; i++) {
+      u8 c = str->base[i];
+      if (c == '"' || c == '\\' || c < 0x20u || c >= 0x80u)
+        return json_emit_string_slow(w, str);
+
+      out[i + 1u] = c;
+    }
+
+    out[len + 1u] = '"';
+    w->cursor += len + 2u;
+    return true;
+  }
+
+  return json_emit_string_long(w, str);
 }
 
 //
@@ -2138,8 +2812,8 @@ static void json_emit_integer(json_writer_t *w, u64 magnitude, b32 negative) {
   if (!json_ensure(w, len))
     return;
 
-  cstr *p = (cstr *)w->base + w->len + len;
-  w->len += len;
+  cstr *p = (cstr *)w->cursor + len;
+  w->cursor += len;
   while (magnitude >= 100u) {
     u64 quotient = magnitude / 100u;
     u32 remainder = (u32)(magnitude - quotient * 100u);
@@ -2672,6 +3346,142 @@ static b32 json_emit_real(json_writer_t *w, f64 value) {
 //
 
 /**
+ * @brief Appends one JSONC comment to a writer.
+ *
+ * @details Rejects line comment bodies containing a newline or block comment
+ * bodies containing a closing block delimiter, so the emitted comment stays
+ * valid.
+ *
+ * @pre @c w and @c comment must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param comment The comment to emit.
+ *
+ * @return `true` on success, or `false` on an invalid comment body.
+ */
+static b32 json_emit_comment(json_writer_t *w, const json_comment_t *comment) {
+  if (comment->kind == JSON_COMMENT_LINE) {
+    for (u64 i = 0; i < comment->text.len; i++) {
+      u8 c = comment->text.base[i];
+      if (c == '\n' || c == '\r')
+        return false;
+    }
+
+    json_emit(w, (const u8 *)"//", 2u);
+    json_emit(w, comment->text.base, comment->text.len);
+    json_emit_byte(w, '\n');
+    return !w->failed;
+  }
+
+  if (comment->kind == JSON_COMMENT_BLOCK) {
+    for (u64 i = 0; i + 1u < comment->text.len; i++)
+      if (comment->text.base[i] == '*' && comment->text.base[i + 1u] == '/')
+        return false;
+
+    json_emit(w, (const u8 *)"/*", 2u);
+    json_emit(w, comment->text.base, comment->text.len);
+    json_emit(w, (const u8 *)"*/", 2u);
+    return !w->failed;
+  }
+
+  return false;
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends a list of JSONC comments to a writer.
+ *
+ * @pre @c w and @c list must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param list The comments to emit.
+ *
+ * @return `true` on success, or `false` on an invalid comment body.
+ */
+static b32 json_emit_comments(json_writer_t *w,
+                              const json_comment_list_t *list) {
+  if (list->len == 0)
+    return true;
+  if (list->items == null)
+    return false;
+
+  for (u64 i = 0; i < list->len; i++)
+    if (!json_emit_comment(w, &list->items[i]))
+      return false;
+
+  return true;
+}
+
+//
+//
+//
+
+/**
+ * @brief Checks whether a string is a valid JSON number token.
+ *
+ * @details Accepts the RFC 8259 number grammar exactly; no conversion or
+ * length cap is applied.
+ *
+ * @pre @c token cannot be `null`.
+ *
+ * @param token The token to validate.
+ *
+ * @return `true` when @c token is a non-empty valid JSON number.
+ */
+static b32 json_number_valid(const string *token) {
+  if (token->base == null || token->len == 0)
+    return false;
+
+  const u8 *base = token->base;
+  u64 i = 0;
+  if (base[i] == '-')
+    i++;
+
+  if (i >= token->len)
+    return false;
+
+  if (base[i] == '0') {
+    i++;
+  } else if (base[i] >= '1' && base[i] <= '9') {
+    i++;
+    while (i < token->len && json_is_digit(base[i]))
+      i++;
+  } else {
+    return false;
+  }
+
+  if (i < token->len && base[i] == '.') {
+    i++;
+    if (i >= token->len || !json_is_digit(base[i]))
+      return false;
+
+    while (i < token->len && json_is_digit(base[i]))
+      i++;
+  }
+
+  if (i < token->len && (base[i] == 'e' || base[i] == 'E')) {
+    i++;
+    if (i < token->len && (base[i] == '+' || base[i] == '-'))
+      i++;
+
+    if (i >= token->len || !json_is_digit(base[i]))
+      return false;
+
+    while (i < token->len && json_is_digit(base[i]))
+      i++;
+  }
+
+  return i == token->len;
+}
+
+//
+//
+//
+
+/**
  * @brief Writes one value tree with an explicit container stack.
  *
  * @pre @c w and @c value must be valid and cannot be `null`.
@@ -2680,7 +3490,7 @@ static b32 json_emit_real(json_writer_t *w, f64 value) {
  * @param value The value to write.
  *
  * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
- * or an unknown type tag.
+ * an invalid big-number token, or an unknown type tag.
  */
 static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
   json_write_frame_t local[64];
@@ -2689,6 +3499,11 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
   u64 depth = 0;
 
   for (;;) {
+    if (w->jsonc && value->comments != null) {
+      if (!json_emit_comments(w, &value->comments->leading))
+        return false;
+    }
+
     switch (value->type) {
     case JSON_NULL:
       json_emit(w, (const u8 *)"null", 4u);
@@ -2719,6 +3534,13 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
         return false;
       break;
 
+    case JSON_BIG:
+      if (!json_number_valid(&value->as.big))
+        return false;
+
+      json_emit(w, value->as.big.base, value->as.big.len);
+      break;
+
     case JSON_STRING:
       if (!json_emit_string(w, &value->as.string))
         return false;
@@ -2740,6 +3562,11 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
         stack[depth++] = (json_write_frame_t){value, 0};
         value = value->as.array.items[0];
         continue;
+      }
+
+      if (w->jsonc && value->comments != null) {
+        if (!json_emit_comments(w, &value->comments->inner))
+          return false;
       }
 
       json_emit_byte(w, ']');
@@ -2766,12 +3593,21 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
         continue;
       }
 
+      if (w->jsonc && value->comments != null) {
+        if (!json_emit_comments(w, &value->comments->inner))
+          return false;
+      }
+
       json_emit_byte(w, '}');
       break;
 
     default:
       return false;
     }
+
+    if (w->jsonc && value->comments != null)
+      if (!json_emit_comments(w, &value->comments->trailing))
+        return false;
 
     for (;;) {
       if (depth == 0)
@@ -2787,8 +3623,15 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
           break;
         }
 
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments(w, &container->comments->inner))
+            return false;
+
         json_emit_byte(w, ']');
         depth--;
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments(w, &container->comments->trailing))
+            return false;
       } else {
         frame->index++;
         if (frame->index < container->as.object.len) {
@@ -2802,8 +3645,15 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
           break;
         }
 
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments(w, &container->comments->inner))
+            return false;
+
         json_emit_byte(w, '}');
         depth--;
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments(w, &container->comments->trailing))
+            return false;
       }
     }
   }
@@ -2813,7 +3663,21 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
 //
 //
 
-json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err) {
+/**
+ * @brief Parses a JSON or JSONC document into an arena-owned value tree.
+ *
+ * @pre @c arena and @c src must be valid and cannot be `null`.
+ *
+ * @param arena The arena to allocate the result from.
+ * @param src The input text.
+ * @param err Optional destination for failure details, or `null`.
+ * @param jsonc Whether to accept comments and single-quoted strings.
+ * @param big Whether to preserve out-of-range numbers as \ref JSON_BIG.
+ *
+ * @return The root value, or `null` when parsing fails.
+ */
+static json_value_t *json_parse_impl(arena_t *arena, const string *src,
+                                     json_error_t *err, b32 jsonc, b32 big) {
   htils_assert(arena != null && "Arena cannot be null.");
   htils_assert(src != null && "Source string cannot be null.");
   json_clear_error(err);
@@ -2824,12 +3688,16 @@ json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err) {
       .base = src->base,
       .len = src->len,
       .pos = 0,
+      .jsonc = jsonc,
+      .big = big,
       .message = null,
       .offset = 0,
       .block = null,
       .block_used = 0,
       .scratch = null,
       .scratch_left = 0,
+      .pending = {0},
+      .pending_cap = 0,
   };
 
   json_skip_ws(&parser);
@@ -2841,10 +3709,13 @@ json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err) {
 
   if (root != null) {
     json_skip_ws(&parser);
-    if (parser.pos != parser.len) {
+    if (parser.message != null)
+      root = null;
+    else if (parser.pos != parser.len) {
       json_fail(&parser, "unexpected trailing content", parser.pos);
       root = null;
-    }
+    } else
+      json_take_pending(&parser, root, JSON_COMMENT_SLOT_TRAILING);
   }
 
   if (root == null) {
@@ -2866,25 +3737,69 @@ json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err) {
 //
 //
 
-b32 json_write(string_builder_t *builder, const json_value_t *value) {
+/**
+ * @brief Writes a value tree into a builder with optional JSONC comments.
+ *
+ * @pre @c builder and @c value must be valid and cannot be `null`.
+ *
+ * @param builder The builder to append to.
+ * @param value The root value to write.
+ * @param jsonc Whether to emit attached comments.
+ *
+ * @return `true` on success, or `false` on a write failure.
+ */
+static b32 json_write_impl(string_builder_t *builder, const json_value_t *value,
+                           b32 jsonc) {
   htils_assert(builder != null && "Builder cannot be null.");
   htils_assert(value != null && "Value cannot be null.");
 
   json_writer_t writer = {
       .arena = builder->arena,
       .base = builder->str->base,
-      .len = builder->str->len,
-      .cap = builder->cap,
+      .cursor = builder->str->base + builder->str->len,
+      .end = builder->str->base + builder->cap,
       .failed = false,
+      .jsonc = jsonc,
   };
 
   if (!json_write_value(&writer, value) || writer.failed)
     return false;
 
   builder->str->base = writer.base;
-  builder->str->len = writer.len;
-  builder->cap = writer.cap;
+  builder->str->len = (u64)(writer.cursor - writer.base);
+  builder->cap = (u64)(writer.end - writer.base);
   return true;
+}
+
+//
+//
+//
+
+json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err) {
+  return json_parse_impl(arena, src, err, false, false);
+}
+
+json_value_t *json_parse_big(arena_t *arena, const string *src,
+                             json_error_t *err) {
+  return json_parse_impl(arena, src, err, false, true);
+}
+
+json_value_t *json_parse_jsonc(arena_t *arena, const string *src,
+                               json_error_t *err) {
+  return json_parse_impl(arena, src, err, true, false);
+}
+
+json_value_t *json_parse_jsonc_big(arena_t *arena, const string *src,
+                                   json_error_t *err) {
+  return json_parse_impl(arena, src, err, true, true);
+}
+
+b32 json_write(string_builder_t *builder, const json_value_t *value) {
+  return json_write_impl(builder, value, false);
+}
+
+b32 json_write_jsonc(string_builder_t *builder, const json_value_t *value) {
+  return json_write_impl(builder, value, true);
 }
 
 const json_value_t *json_object_get(const json_value_t *object,

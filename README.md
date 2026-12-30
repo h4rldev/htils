@@ -41,8 +41,9 @@ Windows support as well.
   output.
 - A `.env` parser with `export` prefixes, `$VAR`/`${VAR}`/`${VAR:-default}`
   expansion, and quoting rules.
-- JSON parsing and writing: strict RFC 8259 parsing into an arena-owned tagged
-  value tree, and compact writing with shortest round-trip reals.
+- JSON parsing and writing: strict RFC 8259 and JSONC parsing into an
+  arena-owned tagged value tree, optional exact big-number tokens, and compact
+  writing with shortest round-trip reals and optional comments.
 - A platform thread layer and worker pool / task system (thread-safe builds
   only).
 - A tiny test framework with equality assertions.

@@ -24,6 +24,7 @@ typedef enum json_type {
   JSON_INT,    /**< Signed 64-bit integer. */
   JSON_UINT,   /**< Unsigned 64-bit integer, used above `INT64_MAX`. */
   JSON_REAL,   /**< Double precision number with a fraction or exponent. */
+  JSON_BIG,    /**< Exact number token outside the default number ranges. */
   JSON_STRING, /**< UTF-8 text. */
   JSON_ARRAY,  /**< Ordered sequence of values. */
   JSON_OBJECT, /**< Ordered set of key/value pairs. */
@@ -87,25 +88,90 @@ typedef struct json_object {
 //
 
 /**
+ * @brief The syntax of a parsed JSONC comment.
+ */
+typedef enum json_comment_kind {
+  JSON_COMMENT_LINE,  /**< Line comment. */
+  JSON_COMMENT_BLOCK, /**< Block comment. */
+} json_comment_kind_t;
+
+//
+//
+//
+
+/**
+ * @brief One parsed JSONC comment.
+ *
+ * @details @c text holds the bytes between the delimiters, with no trailing
+ * newline for line comments.
+ */
+typedef struct json_comment {
+  json_comment_kind_t kind; /**< The comment syntax. */
+  string text;              /**< Comment body without its delimiters. */
+} json_comment_t;
+
+//
+//
+//
+
+/**
+ * @brief An ordered list of comments.
+ *
+ * @note An empty list has a `null` @c items and a @c len of `0`.
+ */
+typedef struct json_comment_list {
+  json_comment_t *items; /**< Comments in input order, or `null` when empty. */
+  u64 len;               /**< Number of comments. */
+} json_comment_list_t;
+
+//
+//
+//
+
+/**
+ * @brief Comments attached to a \ref json_value_t.
+ *
+ * @details Allocated only for values that have at least one attached comment.
+ * @c leading holds comments before the value, @c trailing holds comments after
+ * it, and @c inner holds comments before a container's closing delimiter. In
+ * an object, comments before a key attach to that entry's value.
+ */
+typedef struct json_comments {
+  json_comment_list_t leading;  /**< Comments before the value. */
+  json_comment_list_t trailing; /**< Comments after the value. */
+  json_comment_list_t inner;    /**< Comments before a close delimiter. */
+} json_comments_t;
+
+//
+//
+//
+
+/**
  * @brief A JSON value with a tagged union payload.
  *
  * @details Read @c type first, then the matching member of @c as. Nodes and
- * their strings are allocated in the arena passed to \ref json_parse(), so the
- * tree is valid until the arena is reset or freed.
+ * their strings are allocated in the arena passed to \ref json_parse() or
+ * \ref json_parse_jsonc(), so the tree is valid until the arena is reset or
+ * freed.
  *
  * @note Numbers are stored as \ref JSON_INT for values in the signed 64-bit
  * range, \ref JSON_UINT for positive integers above `INT64_MAX` that fit in
- * 64 bits, and \ref JSON_REAL otherwise. Arbitrary precision numbers are not
- * represented; a value outside the finite double range is rejected by
- * \ref json_parse().
+ * 64 bits, and \ref JSON_REAL otherwise. A value outside the finite double
+ * range is rejected by \ref json_parse(). \ref json_parse_big() and
+ * \ref json_parse_jsonc_big() store exact number tokens outside those ranges
+ * as \ref JSON_BIG instead. The @c comments member is `null` unless the value
+ * came from \ref json_parse_jsonc() or \ref json_parse_jsonc_big() with
+ * adjacent comments.
  */
 struct json_value {
-  json_type_t type; /**< The active member of @c as. */
+  json_type_t type;          /**< The active member of @c as. */
+  json_comments_t *comments; /**< Attached comments, or `null`. */
   union {
     b32 boolean;          /**< `true` or `false` for \ref JSON_BOOL. */
     i64 integer;          /**< Value for \ref JSON_INT. */
     u64 uinteger;         /**< Value for \ref JSON_UINT. */
     f64 real;             /**< Value for \ref JSON_REAL. */
+    string big;           /**< Exact token for \ref JSON_BIG. */
     string string;        /**< Text for \ref JSON_STRING. */
     json_array_t array;   /**< Elements for \ref JSON_ARRAY. */
     json_object_t object; /**< Entries for \ref JSON_OBJECT. */
@@ -180,14 +246,121 @@ json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err);
 //
 
 /**
+ * @brief Parses strict JSON with exact big-number preservation.
+ *
+ * @details Behaves like \ref json_parse(), except integer tokens outside the
+ * \ref JSON_INT and \ref JSON_UINT ranges and fractional or exponent tokens
+ * whose `f64` value is non-finite become \ref JSON_BIG. A \ref JSON_BIG value
+ * stores the validated token bytes unchanged in @c as.big, including its sign
+ * and exponent. Numbers that fit the normal integer or finite real types keep
+ * their usual types. The numeric token length cap and all other parsing rules
+ * and error semantics are unchanged.
+ *
+ * All allocations come from @c arena and are rolled back on failure, as with
+ * \ref json_parse().
+ *
+ * @note @c err behaves exactly as in \ref json_parse(). The \ref JSON_BIG tag
+ * is only produced by this function and \ref json_parse_jsonc_big().
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c src must be valid and cannot be `null`.
+ * - @c err may be `null`.
+ *
+ * @param arena The arena to allocate the result from.
+ * @param src The input JSON text.
+ * @param err Optional destination for failure details, or `null`.
+ *
+ * @return The root value, or `null` when parsing fails.
+ *
+ * @see \ref json_parse(), \ref json_parse_jsonc_big(), \ref json_write().
+ */
+json_value_t *json_parse_big(arena_t *arena, const string *src,
+                             json_error_t *err);
+
+//
+//
+//
+
+/**
+ * @brief Parses a JSONC document into an arena-owned value tree.
+ *
+ * @details Accepts everything \ref json_parse() accepts, plus `//` line
+ * comments, non-nested C-style block comments, and single-quoted strings.
+ * Single-quoted strings allow literal double quotes and decode `\"` and
+ * `\'`; double-quoted strings allow literal single quotes. Comments may appear
+ * wherever JSON whitespace may appear. Trailing commas, malformed comments,
+ * and invalid escapes remain errors.
+ *
+ * Comments are attached to values as documented on \ref json_comments_t.
+ * Values without adjacent comments have a `null` @c comments member. All
+ * allocations are rolled back when parsing fails, as with \ref json_parse().
+ *
+ * @note @c err behaves exactly as in \ref json_parse(). Unterminated block
+ * comments report the error at the opening delimiter.
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c src must be valid and cannot be `null`.
+ * - @c err may be `null`.
+ *
+ * @param arena The arena to allocate the result from.
+ * @param src The input JSONC text.
+ * @param err Optional destination for failure details, or `null`.
+ *
+ * @return The root value, or `null` when parsing fails.
+ *
+ * @return The root value, or `null` when parsing fails.
+ *
+ * @see \ref json_parse(), \ref json_parse_jsonc_big(), \ref json_write_jsonc().
+ */
+json_value_t *json_parse_jsonc(arena_t *arena, const string *src,
+                               json_error_t *err);
+
+//
+//
+//
+
+/**
+ * @brief Parses JSONC with exact big-number preservation.
+ *
+ * @details Accepts everything \ref json_parse_jsonc() accepts, with the
+ * big-number rules of \ref json_parse_big(). Comments attach to \ref JSON_BIG
+ * values exactly as they do to other values.
+ *
+ * @note @c err behaves exactly as in \ref json_parse().
+ *
+ * @pre
+ * - @c arena must be valid and cannot be `null`.
+ * - @c src must be valid and cannot be `null`.
+ * - @c err may be `null`.
+ *
+ * @param arena The arena to allocate the result from.
+ * @param src The input JSONC text.
+ * @param err Optional destination for failure details, or `null`.
+ *
+ * @return The root value, or `null` when parsing fails.
+ *
+ * @see \ref json_parse_jsonc(), \ref json_parse_big(), \ref json_write_jsonc().
+ */
+json_value_t *json_parse_jsonc_big(arena_t *arena, const string *src,
+                                   json_error_t *err);
+
+//
+//
+//
+
+/**
  * @brief Writes a value tree as compact JSON text into a builder.
  *
  * @details Appends the value to @c builder in compact form, with no added
  * whitespace. Strings emit the minimal escapes required by RFC 8259: `\"`,
  * `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\u00XX` for other control
  * bytes. Valid UTF-8 is copied through unchanged. Real numbers use the shortest
- * round-trip decimal representation, independent of locale. Non-finite reals
- * and invalid UTF-8 fail the write.
+ * round-trip decimal representation, independent of locale. \ref JSON_BIG
+ * values are validated against the JSON number grammar and copied verbatim.
+ * Non-finite reals, invalid big-number tokens, and invalid UTF-8 fail the
+ * write. Attached JSONC comments are ignored.
  *
  * On failure the builder is restored to its exact state before the call, so
  * no partial JSON is left behind.
@@ -202,11 +375,47 @@ json_value_t *json_parse(arena_t *arena, const string *src, json_error_t *err);
  * @param builder The builder to append to.
  * @param value The root value to write.
  *
- * @return `true` on success, or `false` on invalid UTF-8 or a non-finite real.
+ * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
+ * or an invalid big-number token.
  *
- * @see \ref json_parse().
+ * @see \ref json_parse(), \ref json_write_jsonc().
  */
 b32 json_write(string_builder_t *builder, const json_value_t *value);
+
+//
+//
+//
+
+/**
+ * @brief Writes a value tree as compact JSONC text with comments.
+ *
+ * @details Emits the same compact representation as \ref json_write(), with
+ * attached leading, trailing, and container-inner comments emitted at their
+ * positions. Line comments are followed by a newline; block comments are
+ * emitted inline. Comments must not contain a newline in a line comment or a
+ * closing block delimiter in a block comment. Strings are always double-quoted
+ * and escaped as in
+ * \ref json_write(), regardless of the input quote style.
+ *
+ * On failure the builder is restored to its exact state before the call, so
+ * no partial output is left behind.
+ *
+ * @note A tree from \ref json_parse() has no comments and writes exactly as
+ * \ref json_write() does.
+ *
+ * @pre
+ * - @c builder must be valid and cannot be `null`.
+ * - @c value must be valid and cannot be `null`.
+ *
+ * @param builder The builder to append to.
+ * @param value The root value to write.
+ *
+ * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
+ * an invalid big-number token, or an invalid comment body.
+ *
+ * @see \ref json_write(), \ref json_parse_jsonc().
+ */
+b32 json_write_jsonc(string_builder_t *builder, const json_value_t *value);
 
 //
 //

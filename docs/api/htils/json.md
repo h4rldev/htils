@@ -21,6 +21,18 @@ JSON parsing and writing over arena-owned values.
 
   A parsed JSON object.
 
+- struct json_comment
+
+  One parsed JSONC comment.
+
+- struct json_comment_list
+
+  An ordered list of comments.
+
+- struct json_comments
+
+  Comments attached to a json_value_t.
+
 - struct json_value
 
   A JSON value with a tagged union payload.
@@ -47,15 +59,35 @@ JSON parsing and writing over arena-owned values.
 
   A parsed JSON object.
 
+- typedef enum json_comment_kind json_comment_kind_t
+
+  The syntax of a parsed JSONC comment.
+
+- typedef struct json_comment json_comment_t
+
+  One parsed JSONC comment.
+
+- typedef struct json_comment_list json_comment_list_t
+
+  An ordered list of comments.
+
+- typedef struct json_comments json_comments_t
+
+  Comments attached to a json_value_t.
+
 - typedef struct json_error json_error_t
 
   Details for a failed json_parse().
 
 ## Enumerations
 
-- enum json_type { JSON_NULL , JSON_BOOL , JSON_INT , JSON_UINT , JSON_REAL , JSON_STRING , JSON_ARRAY , JSON_OBJECT }
+- enum json_type { JSON_NULL , JSON_BOOL , JSON_INT , JSON_UINT , JSON_REAL , JSON_BIG , JSON_STRING , JSON_ARRAY , JSON_OBJECT }
 
   The kind of a json_value_t.
+
+- enum json_comment_kind { JSON_COMMENT_LINE , JSON_COMMENT_BLOCK }
+
+  The syntax of a parsed JSONC comment.
 
 ## Functions
 
@@ -63,9 +95,25 @@ JSON parsing and writing over arena-owned values.
 
   Parses a JSON document into an arena-owned value tree.
 
+- json_value_t \* json_parse_big (arena_t \*arena, const string \*src, json_error_t \*err)
+
+  Parses strict JSON with exact big-number preservation.
+
+- json_value_t \* json_parse_jsonc (arena_t \*arena, const string \*src, json_error_t \*err)
+
+  Parses a JSONC document into an arena-owned value tree.
+
+- json_value_t \* json_parse_jsonc_big (arena_t \*arena, const string \*src, json_error_t \*err)
+
+  Parses JSONC with exact big-number preservation.
+
 - b32 json_write (string_builder_t \*builder, const json_value_t \*value)
 
   Writes a value tree as compact JSON text into a builder.
+
+- b32 json_write_jsonc (string_builder_t \*builder, const json_value_t \*value)
+
+  Writes a value tree as compact JSONC text with comments.
 
 - const json_value_t \* json_object_get (const json_value_t \*object, const string \*key)
 
@@ -91,6 +139,37 @@ Elements are stored as pointers in input order, and the array is allocated in th
 
 > [!NOTE]
 > An empty array has a `null` `items` and a `len` of `0`.
+
+### json_comment_kind_t
+
+`typedef enum json_comment_kind json_comment_kind_t`
+
+The syntax of a parsed JSONC comment.
+
+### json_comment_list_t
+
+`typedef struct json_comment_list json_comment_list_t`
+
+An ordered list of comments.
+
+> [!NOTE]
+> An empty list has a `null` `items` and a `len` of `0`.
+
+### json_comment_t
+
+`typedef struct json_comment json_comment_t`
+
+One parsed JSONC comment.
+
+`text` holds the bytes between the delimiters, with no trailing newline for line comments.
+
+### json_comments_t
+
+`typedef struct json_comments json_comments_t`
+
+Comments attached to a json_value_t.
+
+Allocated only for values that have at least one attached comment. `leading` holds comments before the value, `trailing` holds comments after it, and `inner` holds comments before a container's closing delimiter. In an object, comments before a key attach to that entry's value.
 
 ### json_error_t
 
@@ -127,6 +206,19 @@ The kind of a json_value_t.
 
 ## Enumeration Type Documentation
 
+### json_comment_kind
+
+`enum json_comment_kind`
+
+The syntax of a parsed JSONC comment.
+
+**Enumerator**
+
+| Enumerator | Description |
+|------------|-------------|
+| JSON_COMMENT_LINE  | Line comment.  |
+| JSON_COMMENT_BLOCK | Block comment. |
+
 ### json_type
 
 `enum json_type`
@@ -137,14 +229,15 @@ The kind of a json_value_t.
 
 | Enumerator | Description |
 |------------|-------------|
-| JSON_NULL   | `null`.                                              |
-| JSON_BOOL   | `true` or `false`.                                   |
-| JSON_INT    | Signed 64-bit integer.                               |
-| JSON_UINT   | Unsigned 64-bit integer, used above `INT64_MAX`.     |
-| JSON_REAL   | Double precision number with a fraction or exponent. |
-| JSON_STRING | UTF-8 text.                                          |
-| JSON_ARRAY  | Ordered sequence of values.                          |
-| JSON_OBJECT | Ordered set of key/value pairs.                      |
+| JSON_NULL   | `null`.                                               |
+| JSON_BOOL   | `true` or `false`.                                    |
+| JSON_INT    | Signed 64-bit integer.                                |
+| JSON_UINT   | Unsigned 64-bit integer, used above `INT64_MAX`.      |
+| JSON_REAL   | Double precision number with a fraction or exponent.  |
+| JSON_BIG    | Exact number token outside the default number ranges. |
+| JSON_STRING | UTF-8 text.                                           |
+| JSON_ARRAY  | Ordered sequence of values.                           |
+| JSON_OBJECT | Ordered set of key/value pairs.                       |
 
 ## Function Documentation
 
@@ -239,13 +332,124 @@ The root value, or `null` when parsing fails.
 
 json_write(), json_object_get(), json_array_get().
 
+### json_parse_big()
+
+`json_value_t * json_parse_big (arena_t * arena, const string * src, json_error_t * err)`
+
+Parses strict JSON with exact big-number preservation.
+
+Behaves like json_parse(), except integer tokens outside the JSON_INT and JSON_UINT ranges and fractional or exponent tokens whose `f64` value is non-finite become JSON_BIG. A JSON_BIG value stores the validated token bytes unchanged in `as.big`, including its sign and exponent. Numbers that fit the normal integer or finite real types keep their usual types. The numeric token length cap and all other parsing rules and error semantics are unchanged.
+
+All allocations come from `arena` and are rolled back on failure, as with json_parse().
+
+> [!NOTE]
+> `err` behaves exactly as in json_parse(). The JSON_BIG tag is only produced by this function and json_parse_jsonc_big().
+
+**Precondition**
+
+- `arena` must be valid and cannot be `null`.
+
+- `src` must be valid and cannot be `null`.
+
+- `err` may be `null`.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| arena | The arena to allocate the result from.               |
+| src   | The input JSON text.                                 |
+| err   | Optional destination for failure details, or `null`. |
+
+**Returns**
+
+The root value, or `null` when parsing fails.
+
+**See also**
+
+json_parse(), json_parse_jsonc_big(), json_write().
+
+### json_parse_jsonc()
+
+`json_value_t * json_parse_jsonc (arena_t * arena, const string * src, json_error_t * err)`
+
+Parses a JSONC document into an arena-owned value tree.
+
+Accepts everything json_parse() accepts, plus `//` line comments, non-nested C-style block comments, and single-quoted strings. Single-quoted strings allow literal double quotes and decode `\"` and `\'`; double-quoted strings allow literal single quotes. Comments may appear wherever JSON whitespace may appear. Trailing commas, malformed comments, and invalid escapes remain errors.
+
+Comments are attached to values as documented on json_comments_t. Values without adjacent comments have a `null` `comments` member. All allocations are rolled back when parsing fails, as with json_parse().
+
+> [!NOTE]
+> `err` behaves exactly as in json_parse(). Unterminated block comments report the error at the opening delimiter.
+
+**Precondition**
+
+- `arena` must be valid and cannot be `null`.
+
+- `src` must be valid and cannot be `null`.
+
+- `err` may be `null`.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| arena | The arena to allocate the result from.               |
+| src   | The input JSONC text.                                |
+| err   | Optional destination for failure details, or `null`. |
+
+**Returns**
+
+The root value, or `null` when parsing fails.
+
+The root value, or `null` when parsing fails.
+
+**See also**
+
+json_parse(), json_parse_jsonc_big(), json_write_jsonc().
+
+### json_parse_jsonc_big()
+
+`json_value_t * json_parse_jsonc_big (arena_t * arena, const string * src, json_error_t * err)`
+
+Parses JSONC with exact big-number preservation.
+
+Accepts everything json_parse_jsonc() accepts, with the big-number rules of json_parse_big(). Comments attach to JSON_BIG values exactly as they do to other values.
+
+> [!NOTE]
+> `err` behaves exactly as in json_parse().
+
+**Precondition**
+
+- `arena` must be valid and cannot be `null`.
+
+- `src` must be valid and cannot be `null`.
+
+- `err` may be `null`.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| arena | The arena to allocate the result from.               |
+| src   | The input JSONC text.                                |
+| err   | Optional destination for failure details, or `null`. |
+
+**Returns**
+
+The root value, or `null` when parsing fails.
+
+**See also**
+
+json_parse_jsonc(), json_parse_big(), json_write_jsonc().
+
 ### json_write()
 
 `b32 json_write (string_builder_t * builder, const json_value_t * value)`
 
 Writes a value tree as compact JSON text into a builder.
 
-Appends the value to `builder` in compact form, with no added whitespace. Strings emit the minimal escapes required by RFC 8259: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\u00XX` for other control bytes. Valid UTF-8 is copied through unchanged. Real numbers use the shortest round-trip decimal representation, independent of locale. Non-finite reals and invalid UTF-8 fail the write.
+Appends the value to `builder` in compact form, with no added whitespace. Strings emit the minimal escapes required by RFC 8259: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\u00XX` for other control bytes. Valid UTF-8 is copied through unchanged. Real numbers use the shortest round-trip decimal representation, independent of locale. JSON_BIG values are validated against the JSON number grammar and copied verbatim. Non-finite reals, invalid big-number tokens, and invalid UTF-8 fail the write. Attached JSONC comments are ignored.
 
 On failure the builder is restored to its exact state before the call, so no partial JSON is left behind.
 
@@ -267,9 +471,43 @@ On failure the builder is restored to its exact state before the call, so no par
 
 **Returns**
 
-`true` on success, or `false` on invalid UTF-8 or a non-finite real.
+`true` on success, or `false` on invalid UTF-8, a non-finite real, or an invalid big-number token.
 
 **See also**
 
-json_parse().
+json_parse(), json_write_jsonc().
+
+### json_write_jsonc()
+
+`b32 json_write_jsonc (string_builder_t * builder, const json_value_t * value)`
+
+Writes a value tree as compact JSONC text with comments.
+
+Emits the same compact representation as json_write(), with attached leading, trailing, and container-inner comments emitted at their positions. Line comments are followed by a newline; block comments are emitted inline. Comments must not contain a newline in a line comment or a closing block delimiter in a block comment. Strings are always double-quoted and escaped as in json_write(), regardless of the input quote style.
+
+On failure the builder is restored to its exact state before the call, so no partial output is left behind.
+
+> [!NOTE]
+> A tree from json_parse() has no comments and writes exactly as json_write() does.
+
+**Precondition**
+
+- `builder` must be valid and cannot be `null`.
+
+- `value` must be valid and cannot be `null`.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| builder | The builder to append to. |
+| value   | The root value to write.  |
+
+**Returns**
+
+`true` on success, or `false` on invalid UTF-8, a non-finite real, an invalid big-number token, or an invalid comment body.
+
+**See also**
+
+json_write(), json_parse_jsonc().
 

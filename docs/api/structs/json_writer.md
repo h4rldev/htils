@@ -8,11 +8,13 @@ Mutable output state for one write call.
 
 - u8 \* base
 
-- u64 len
+- u8 \* cursor
 
-- u64 cap
+- u8 \* end
 
 - b32 failed
+
+- b32 jsonc
 
 ## Detailed Description
 
@@ -34,11 +36,17 @@ Arena used for buffer growth.
 
 Current output buffer.
 
-### cap
+### cursor
 
-`u64 json_writer::cap`
+`u8* json_writer::cursor`
 
-Capacity of `base` in bytes.
+Next output byte.
+
+### end
+
+`u8* json_writer::end`
+
+One past the last capacity byte.
 
 ### failed
 
@@ -46,11 +54,11 @@ Capacity of `base` in bytes.
 
 Set when the output size overflows.
 
-### len
+### jsonc
 
-`u64 json_writer::len`
+`b32 json_writer::jsonc`
 
-Bytes written so far.
+Emit attached JSONC comments.
 
 The documentation for this struct was generated from the following file:
 

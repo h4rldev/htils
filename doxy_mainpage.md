@@ -166,9 +166,14 @@ a strict RFC 8259 document into an arena-owned \ref json_value_t tagged union
 a \ref json_error_t with the byte offset and line/column on failure. Duplicate
 object keys keep the first key's position and the last value; integers in the
 64-bit signed or unsigned range stay exact, and other numbers become finite
-`f64`. Read object entries with \ref json_object_get and array elements with
-\ref json_array_get, and append compact JSON to a \ref string_builder_t with
-\ref json_write.
+`f64`. \ref json_parse_big and \ref json_parse_jsonc_big preserve integer
+tokens outside the 64-bit ranges and reals outside the finite `f64` range as
+\ref JSON_BIG exact tokens instead. Read object entries with
+\ref json_object_get and array elements with \ref json_array_get, and append
+compact JSON to a \ref string_builder_t with \ref json_write.
+\ref json_parse_jsonc additionally accepts line and block comments and
+single-quoted strings, attaches comments to values, and \ref json_write_jsonc
+emits those comments back. Strict parsing and \ref json_write are unchanged.
 
 ## XML (\ref htils/xml.h "htils/xml.h")
 

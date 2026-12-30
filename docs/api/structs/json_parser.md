@@ -12,6 +12,10 @@ Mutable state for one parse call.
 
 - u64 pos
 
+- b32 jsonc
+
+- b32 big
+
 - const cstr \* message
 
 - u64 offset
@@ -23,6 +27,10 @@ Mutable state for one parse call.
 - u8 \* scratch
 
 - u64 scratch_left
+
+- json_comment_list_t pending
+
+- u64 pending_cap
 
 ## Detailed Description
 
@@ -42,6 +50,12 @@ Arena all result allocations come from.
 
 Input bytes.
 
+### big
+
+`b32 json_parser::big`
+
+Preserve out-of-range numbers as JSON_BIG.
+
 ### block
 
 `json_value_t* json_parser::block`
@@ -53,6 +67,12 @@ Current value block.
 `u64 json_parser::block_used`
 
 Values used in the current block.
+
+### jsonc
+
+`b32 json_parser::jsonc`
+
+Accept comments and single-quoted strings.
 
 ### len
 
@@ -71,6 +91,18 @@ First error message, or `null`.
 `u64 json_parser::offset`
 
 First error byte offset.
+
+### pending
+
+`json_comment_list_t json_parser::pending`
+
+Comments skipped but not attached yet.
+
+### pending_cap
+
+`u64 json_parser::pending_cap`
+
+Allocated slots in `pending`.
 
 ### pos
 

@@ -2907,6 +2907,258 @@ HTILS_TEST(json_write_failures) {
   return HTILS_TEST_PASS;
 }
 
+static json_value_t *test_json_parse_jsonc(arena_t *arena, const cstr *text,
+                                           json_error_t *err) {
+  string input = {.base = (u8 *)text, .len = (u64)strlen(text)};
+  return json_parse_jsonc(arena, &input, err);
+}
+
+static b32 test_jsonc_written(arena_t *arena, const json_value_t *value,
+                              const cstr *expected) {
+  string_builder_t *sb = sb_new(arena, 32);
+  if (!json_write_jsonc(sb, value))
+    return false;
+  return strcmp(string_to_cstr(sb->str), expected) == 0;
+}
+
+HTILS_TEST(jsonc_parse) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(arena, "// c\n1", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Strict parse accepted a comment.");
+  value = test_json_parse(arena, "'x'", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Strict parse accepted a single-quoted string.");
+
+  const cstr input[] = "// lead\n{\n // note a\n 'a': 'it\\'s \"ok\"',\n"
+                       " \"b\": [1, /* mid */ 2],\n 'c': { /* empty */ }\n"
+                       "} // end\n";
+  value = test_json_parse_jsonc(arena, input, &err);
+  HTILS_TEST_ASSERT(value != null && value->type == JSON_OBJECT &&
+                        value->as.object.len == 3,
+                    "JSONC document did not parse.");
+  HTILS_TEST_ASSERT(err.message == null, "JSONC success left an error.");
+
+  HTILS_TEST_ASSERT(
+      value->comments && value->comments->leading.len == 1 &&
+          value->comments->leading.items[0].kind == JSON_COMMENT_LINE &&
+          value->comments->leading.items[0].text.len == 5 &&
+          memcmp(value->comments->leading.items[0].text.base, " lead", 5) == 0,
+      "Root leading comment was not attached.");
+  HTILS_TEST_ASSERT(
+      value->comments->trailing.len == 1 &&
+          value->comments->trailing.items[0].kind == JSON_COMMENT_LINE &&
+          memcmp(value->comments->trailing.items[0].text.base, " end", 4) == 0,
+      "Root trailing comment was not attached.");
+
+  const json_value_t *a = json_object_get(value, test_json_key("a"));
+  const cstr decoded[] = "it's \"ok\"";
+  HTILS_TEST_ASSERT(
+      a && a->type == JSON_STRING && a->as.string.len == sizeof decoded - 1u &&
+          memcmp(a->as.string.base, decoded, sizeof decoded - 1u) == 0,
+      "Single-quoted string did not decode.");
+  HTILS_TEST_ASSERT(
+      a->comments && a->comments->leading.len == 1 &&
+          a->comments->leading.items[0].kind == JSON_COMMENT_LINE &&
+          memcmp(a->comments->leading.items[0].text.base, " note a", 7) == 0,
+      "Object key comment was not attached to the value.");
+
+  const json_value_t *b = json_object_get(value, test_json_key("b"));
+  HTILS_TEST_ASSERT(b && b->type == JSON_ARRAY && b->as.array.len == 2,
+                    "Array value did not parse.");
+  const json_value_t *item = json_array_get(b, 1);
+  HTILS_TEST_ASSERT(
+      item && item->type == JSON_INT && item->as.integer == 2 &&
+          item->comments && item->comments->leading.len == 1 &&
+          item->comments->leading.items[0].kind == JSON_COMMENT_BLOCK &&
+          memcmp(item->comments->leading.items[0].text.base, " mid ", 5) == 0,
+      "Array element comment was not attached.");
+
+  const json_value_t *c = json_object_get(value, test_json_key("c"));
+  HTILS_TEST_ASSERT(
+      c && c->type == JSON_OBJECT && c->as.object.len == 0 && c->comments &&
+          c->comments->inner.len == 1 &&
+          c->comments->inner.items[0].kind == JSON_COMMENT_BLOCK &&
+          memcmp(c->comments->inner.items[0].text.base, " empty ", 7) == 0,
+      "Empty container comment was not attached inside.");
+
+  value = test_json_parse_jsonc(arena, "/* a */ // b\n 1", &err);
+  HTILS_TEST_ASSERT(
+      value && value->comments && value->comments->leading.len == 2 &&
+          value->comments->leading.items[0].kind == JSON_COMMENT_BLOCK &&
+          value->comments->leading.items[1].kind == JSON_COMMENT_LINE,
+      "Multiple leading comments were not kept in order.");
+  HTILS_TEST_ASSERT(test_jsonc_written(arena, value, "/* a */// b\n1"),
+                    "Leading comments wrote wrong text.");
+
+  value = test_json_parse_jsonc(arena, "/* x", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null && err.offset == 0,
+                    "Unterminated block comment was accepted.");
+  value = test_json_parse_jsonc(arena, "[1, /* c */ ]", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "JSONC accepted a trailing comma.");
+  value = test_json_parse_jsonc(arena, "'\\x'", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Invalid escape in a single-quoted string was accepted.");
+  value = test_json_parse_jsonc(arena, "'bad\n'", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Control byte in a single-quoted string was accepted.");
+  value = test_json_parse_jsonc(arena, "\"\\'\"", &err);
+  HTILS_TEST_ASSERT(
+      value == null && err.message != null,
+      "Single quote escape in a double-quoted string was accepted.");
+  value = test_json_parse_jsonc(arena, "/ 1", &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "A lone slash was accepted as whitespace.");
+
+  return HTILS_TEST_PASS;
+}
+
+static json_value_t *test_json_parse_big(arena_t *arena, const cstr *text,
+                                         json_error_t *err) {
+  string input = {.base = (u8 *)text, .len = (u64)strlen(text)};
+  return json_parse_big(arena, &input, err);
+}
+
+HTILS_TEST(json_big_numbers) {
+  json_error_t err = {0};
+  const cstr huge[] = "123456789012345678901234567890";
+  json_value_t *value = test_json_parse_big(arena, huge, &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_BIG &&
+                        value->as.big.len == sizeof huge - 1u &&
+                        memcmp(value->as.big.base, huge, sizeof huge - 1u) == 0,
+                    "Huge integer was not preserved as JSON_BIG.");
+  HTILS_TEST_ASSERT(err.message == null, "Big-number success left an error.");
+
+  const cstr negative[] = "-9223372036854775809";
+  value = test_json_parse_big(arena, negative, &err);
+  HTILS_TEST_ASSERT(
+      value && value->type == JSON_BIG &&
+          value->as.big.len == sizeof negative - 1u &&
+          memcmp(value->as.big.base, negative, sizeof negative - 1u) == 0,
+      "Negative integer outside i64 was not preserved as JSON_BIG.");
+
+  value = test_json_parse_big(arena, "18446744073709551615", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_UINT &&
+                        value->as.uinteger == UINT64_MAX,
+                    "UINT64_MAX changed type in big-number mode.");
+
+  value = test_json_parse_big(arena, "-9223372036854775808", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_INT &&
+                        value->as.integer == INT64_MIN,
+                    "INT64_MIN changed type in big-number mode.");
+
+  value = test_json_parse_big(arena, "0.1", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_REAL && value->as.real == 0.1,
+                    "Finite real changed type in big-number mode.");
+
+  const cstr out_of_range[] = "1e400";
+  value = test_json_parse(arena, out_of_range, &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Strict parse accepted an out-of-range real.");
+  value = test_json_parse_big(arena, out_of_range, &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_BIG &&
+                        value->as.big.len == sizeof out_of_range - 1u &&
+                        memcmp(value->as.big.base, out_of_range,
+                               sizeof out_of_range - 1u) == 0,
+                    "Out-of-range real was not preserved as JSON_BIG.");
+
+  value =
+      test_json_parse_big(arena, "[1,123456789012345678901234567890]", &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_ARRAY &&
+                        value->as.array.len == 2,
+                    "Big-number array did not parse.");
+  HTILS_TEST_ASSERT(
+      test_json_written(arena, value, "[1,123456789012345678901234567890]"),
+      "JSON_BIG array did not round trip.");
+
+  const cstr jsonc_text[] =
+      "// header\n{\"n\": 123456789012345678901234567890}";
+  string jsonc_input = {
+      .base = (u8 *)jsonc_text,
+      .len = sizeof jsonc_text - 1u,
+  };
+  value = json_parse_jsonc_big(arena, &jsonc_input, &err);
+  HTILS_TEST_ASSERT(value && value->type == JSON_OBJECT,
+                    "JSONC big-number document did not parse.");
+  const json_value_t *n = json_object_get(value, test_json_key("n"));
+  HTILS_TEST_ASSERT(n && n->type == JSON_BIG && n->as.big.len == 30u,
+                    "JSONC big-number value was not preserved.");
+  HTILS_TEST_ASSERT(
+      test_jsonc_written(arena, value,
+                         "// header\n{\"n\":123456789012345678901234567890}"),
+      "JSONC big-number document did not write.");
+
+  cstr overlong[513];
+  memset(overlong, '1', 512u);
+  overlong[512] = '\0';
+  value = test_json_parse_big(arena, overlong, &err);
+  HTILS_TEST_ASSERT(value == null && err.message != null,
+                    "Big-number mode accepted an overlong number token.");
+
+  string_builder_t *sb = sb_new(arena, 4);
+  sb_append_cstr(sb, "PRE");
+  u8 *old_base = sb->str->base;
+  u64 old_len = sb->str->len;
+  u64 old_cap = sb->cap;
+  json_value_t bad_big = {
+      .type = JSON_BIG,
+      .as.big = {.base = (u8 *)"01", .len = 2u},
+  };
+  HTILS_TEST_ASSERT(!json_write(sb, &bad_big),
+                    "Malformed JSON_BIG token was written.");
+  HTILS_TEST_ASSERT(sb->str->base == old_base && sb->str->len == old_len &&
+                        sb->cap == old_cap &&
+                        strcmp(string_to_cstr(sb->str), "PRE") == 0,
+                    "Failed JSON_BIG write did not restore the builder.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(jsonc_write) {
+  json_error_t err = {0};
+  const cstr input[] =
+      "// lead\n{'a': 'it\\'s \"ok\"' /* tail */, \"b\": /* mid */ [1, 2]"
+      " /* inner */}";
+  json_value_t *value = test_json_parse_jsonc(arena, input, &err);
+  HTILS_TEST_ASSERT(value != null, "JSONC write sample did not parse.");
+  HTILS_TEST_ASSERT(
+      test_jsonc_written(
+          arena, value,
+          "// lead\n{\"a\":\"it's \\\"ok\\\"\"/* tail */,\"b\":/* mid */"
+          "[1,2]/* inner */}"),
+      "JSONC writer output was wrong.");
+  HTILS_TEST_ASSERT(
+      test_json_written(arena, value,
+                        "{\"a\":\"it's \\\"ok\\\"\",\"b\":[1,2]}"),
+      "Strict writer did not ignore comments.");
+
+  value = test_json_parse_jsonc(arena, "{/* x */}", &err);
+  HTILS_TEST_ASSERT(value && test_jsonc_written(arena, value, "{/* x */}"),
+                    "Empty object inner comment did not write.");
+
+  string_builder_t *sb = sb_new(arena, 4);
+  sb_append_cstr(sb, "PRE");
+  u8 *old_base = sb->str->base;
+  u64 old_len = sb->str->len;
+  u64 old_cap = sb->cap;
+  json_comment_t bad_comment = {
+      .kind = JSON_COMMENT_BLOCK,
+      .text = {.base = (u8 *)"a*/b", .len = 4u},
+  };
+  json_comments_t comments = {
+      .leading = {.items = &bad_comment, .len = 1u},
+  };
+  json_value_t bad_value = {.type = JSON_NULL, .comments = &comments};
+  HTILS_TEST_ASSERT(!json_write_jsonc(sb, &bad_value),
+                    "Invalid block comment was written.");
+  HTILS_TEST_ASSERT(sb->str->base == old_base && sb->str->len == old_len &&
+                        sb->cap == old_cap &&
+                        strcmp(string_to_cstr(sb->str), "PRE") == 0,
+                    "Failed JSONC write did not restore the builder.");
+
+  return HTILS_TEST_PASS;
+}
 
 static xml_node_t *test_xml_parse(arena_t *arena, const cstr *text,
                                   xml_error_t *err) {
@@ -2999,8 +3251,7 @@ HTILS_TEST(xml_parse_basic) {
   const xml_node_t *second = root->as.element.children[2];
   HTILS_TEST_ASSERT(second && second->type == XML_NODE_ELEMENT &&
                         second->as.element.child_len == 1 &&
-                        test_xml_text_is(second->as.element.children[0],
-                                         "two"),
+                        test_xml_text_is(second->as.element.children[0], "two"),
                     "Second child element was wrong.");
   HTILS_TEST_ASSERT(xml_child(root, test_xml_name("kid")) == null,
                     "Missing child did not return null.");
@@ -3038,8 +3289,7 @@ HTILS_TEST(xml_parse_basic) {
                     "Qualified root name was not kept raw.");
   const string *ns = xml_attr(root, test_xml_name("xmlns:p"));
   const string *pid = xml_attr(root, test_xml_name("p:id"));
-  HTILS_TEST_ASSERT(ns && ns->len == 5 &&
-                        memcmp(ns->base, "urn:x", 5) == 0,
+  HTILS_TEST_ASSERT(ns && ns->len == 5 && memcmp(ns->base, "urn:x", 5) == 0,
                     "Namespace declaration attribute was wrong.");
   HTILS_TEST_ASSERT(pid && pid->len == 1 && pid->base[0] == '7',
                     "Qualified attribute was wrong.");
@@ -3053,8 +3303,8 @@ HTILS_TEST(xml_parse_basic) {
   HTILS_TEST_ASSERT(root && root->as.element.child_len == 2,
                     "Repeated child names did not parse.");
   first = xml_child(root, test_xml_name("a"));
-  HTILS_TEST_ASSERT(first && test_xml_text_is(first->as.element.children[0],
-                                              "1"),
+  HTILS_TEST_ASSERT(first &&
+                        test_xml_text_is(first->as.element.children[0], "1"),
                     "xml_child did not return the first matching child.");
 
   return HTILS_TEST_PASS;
@@ -3062,20 +3312,19 @@ HTILS_TEST(xml_parse_basic) {
 
 HTILS_TEST(xml_parse_text_entities) {
   xml_error_t err = {0};
-  const cstr expected[] =
-      "a&b<c>d\"e'fAB\xF0\x9F\x98\x80";
+  const cstr expected[] = "a&b<c>d\"e'fAB\xF0\x9F\x98\x80";
   xml_node_t *root = test_xml_parse(
-      arena,
-      "<r>a&amp;b&lt;c&gt;d&quot;e&apos;f&#65;&#x42;&#x1F600;</r>", &err);
-  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
-                        test_xml_text_is(root->as.element.children[0],
-                                         expected),
-                    "Predefined or numeric references did not decode.");
+      arena, "<r>a&amp;b&lt;c&gt;d&quot;e&apos;f&#65;&#x42;&#x1F600;</r>",
+      &err);
+  HTILS_TEST_ASSERT(
+      root && root->as.element.child_len == 1 &&
+          test_xml_text_is(root->as.element.children[0], expected),
+      "Predefined or numeric references did not decode.");
 
   root = test_xml_parse(arena, "<r>a\r\nb\rc\nd</r>", &err);
-  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
-                                             "a\nb\nc\nd"),
-                    "Line endings were not normalized to LF.");
+  HTILS_TEST_ASSERT(
+      root && test_xml_text_is(root->as.element.children[0], "a\nb\nc\nd"),
+      "Line endings were not normalized to LF.");
 
   root = test_xml_parse(arena, "<r>a&#13;b</r>", &err);
   const string *cr = xml_text(root->as.element.children[0]);
@@ -3084,35 +3333,26 @@ HTILS_TEST(xml_parse_text_entities) {
                     "Character reference CR was normalized.");
 
   root = test_xml_parse(
-      arena,
-      "<r>a<!--x-->b<![CDATA[c]]><?pi?>d&amp;e<![CDATA[]]></r>", &err);
-  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
-                        test_xml_text_is(root->as.element.children[0],
-                                         "abcd&e"),
-                    "Adjacent text, CDATA, and references were not coalesced.");
+      arena, "<r>a<!--x-->b<![CDATA[c]]><?pi?>d&amp;e<![CDATA[]]></r>", &err);
+  HTILS_TEST_ASSERT(
+      root && root->as.element.child_len == 1 &&
+          test_xml_text_is(root->as.element.children[0], "abcd&e"),
+      "Adjacent text, CDATA, and references were not coalesced.");
 
   root = test_xml_parse(arena, "<r><![CDATA[a\r\nb]]></r>", &err);
-  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
-                                             "a\nb"),
+  HTILS_TEST_ASSERT(root &&
+                        test_xml_text_is(root->as.element.children[0], "a\nb"),
                     "CDATA line endings were not normalized.");
 
   root = test_xml_parse(arena, "<r>]]&gt;</r>", &err);
-  HTILS_TEST_ASSERT(root && test_xml_text_is(root->as.element.children[0],
-                                             "]]>"),
+  HTILS_TEST_ASSERT(root &&
+                        test_xml_text_is(root->as.element.children[0], "]]>"),
                     "Decoded ]]> was rejected as literal character data.");
 
   const cstr *bad_docs[] = {
-      "<r>]]></r>",
-      "<r>&foo;</r>",
-      "<r>&amp</r>",
-      "<r>&#x;</r>",
-      "<r>&#;</r>",
-      "<r>&#0;</r>",
-      "<r>&#xD800;</r>",
-      "<r>&#x110000;</r>",
-      "<r>&#xG;</r>",
-      "<r>\x01</r>",
-      "<r>\xC0\xAF</r>",
+      "<r>]]></r>",   "<r>&foo;</r>", "<r>&amp</r>",     "<r>&#x;</r>",
+      "<r>&#;</r>",   "<r>&#0;</r>",  "<r>&#xD800;</r>", "<r>&#x110000;</r>",
+      "<r>&#xG;</r>", "<r>\x01</r>",  "<r>\xC0\xAF</r>",
   };
   for (u64 i = 0; i < sizeof bad_docs / sizeof bad_docs[0]; i++) {
     root = test_xml_parse(arena, bad_docs[i], &err);
@@ -3150,8 +3390,7 @@ HTILS_TEST(xml_parse_attributes) {
 
   root = test_xml_parse(arena, "<r a=\"x\r\ny\"/>", &err);
   a = xml_attr(root, test_xml_name("a"));
-  HTILS_TEST_ASSERT(root && a && a->len == 3 &&
-                        memcmp(a->base, "x y", 3) == 0,
+  HTILS_TEST_ASSERT(root && a && a->len == 3 && memcmp(a->base, "x y", 3) == 0,
                     "CRLF in attribute did not collapse to one space.");
 
   root = test_xml_parse(arena, "<r x=\"a&quot;b\"/>", &err);
@@ -3161,8 +3400,9 @@ HTILS_TEST(xml_parse_attributes) {
                     "Decoded quote ended an attribute early.");
 
   root = test_xml_parse(arena, "<r p:x=\"1\" q:x=\"2\"/>", &err);
-  HTILS_TEST_ASSERT(root && root->as.element.attr_len == 2,
-                    "Distinct qualified attributes were treated as duplicates.");
+  HTILS_TEST_ASSERT(
+      root && root->as.element.attr_len == 2,
+      "Distinct qualified attributes were treated as duplicates.");
 
   const cstr *bad_docs[] = {
       "<r x=\"1\" x=\"2\"/>",
@@ -3191,8 +3431,8 @@ HTILS_TEST(xml_parse_encoding) {
                         root->as.element.name.base[0] == 'a',
                     "UTF-8 BOM document did not parse.");
 
-  static const u8 bom_bad[] = {0xEF, 0xBB, 0xBF, '<', 'a', '>',
-                               '<', '/', 'b', '>'};
+  static const u8 bom_bad[] = {0xEF, 0xBB, 0xBF, '<', 'a',
+                               '>',  '<',  '/',  'b', '>'};
   root = test_xml_parse_bytes(arena, bom_bad, sizeof bom_bad, &err);
   HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 8 &&
                         err.line == 1 && err.column == 6,
@@ -3200,17 +3440,17 @@ HTILS_TEST(xml_parse_encoding) {
 
   string le = test_xml_utf16(arena, "<r>\xE9</r>", false, true);
   root = xml_parse(arena, &le, &err);
-  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
-                        test_xml_text_is(root->as.element.children[0],
-                                         "\xC3\xA9"),
-                    "UTF-16LE BOM document did not decode to UTF-8.");
+  HTILS_TEST_ASSERT(
+      root && root->as.element.child_len == 1 &&
+          test_xml_text_is(root->as.element.children[0], "\xC3\xA9"),
+      "UTF-16LE BOM document did not decode to UTF-8.");
 
   string be = test_xml_utf16(arena, "<r>\xE9</r>", true, true);
   root = xml_parse(arena, &be, &err);
-  HTILS_TEST_ASSERT(root && root->as.element.child_len == 1 &&
-                        test_xml_text_is(root->as.element.children[0],
-                                         "\xC3\xA9"),
-                    "UTF-16BE BOM document did not decode to UTF-8.");
+  HTILS_TEST_ASSERT(
+      root && root->as.element.child_len == 1 &&
+          test_xml_text_is(root->as.element.children[0], "\xC3\xA9"),
+      "UTF-16BE BOM document did not decode to UTF-8.");
 
   string le_nobom = test_xml_utf16(
       arena, "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a/>", false, false);
@@ -3248,15 +3488,15 @@ HTILS_TEST(xml_parse_encoding) {
   HTILS_TEST_ASSERT(root == null && err.message != null,
                     "No-BOM UTF-16 without an encoding declaration parsed.");
 
-  static const u8 lone_surrogate[] = {0xFF, 0xFE, 0x00, 0xD8, 0x3C,
-                                      0x00, 'a', 0x00, '/', 0x00, '>', 0x00};
-  root = test_xml_parse_bytes(arena, lone_surrogate, sizeof lone_surrogate,
-                              &err);
+  static const u8 lone_surrogate[] = {0xFF, 0xFE, 0x00, 0xD8, 0x3C, 0x00,
+                                      'a',  0x00, '/',  0x00, '>',  0x00};
+  root =
+      test_xml_parse_bytes(arena, lone_surrogate, sizeof lone_surrogate, &err);
   HTILS_TEST_ASSERT(root == null && err.message != null && err.offset == 2,
                     "Lone UTF-16 surrogate was accepted.");
 
   static const u8 odd_utf16[] = {0xFF, 0xFE, '<', 0, 'a', 0,
-                                 '/', 0, '>', 0, 'X'};
+                                 '/',  0,    '>', 0, 'X'};
   root = test_xml_parse_bytes(arena, odd_utf16, sizeof odd_utf16, &err);
   HTILS_TEST_ASSERT(root == null && err.message != null &&
                         err.offset == sizeof odd_utf16 - 1u,
@@ -3272,8 +3512,8 @@ HTILS_TEST(xml_parse_doctype) {
                     "Simple DOCTYPE was rejected.");
 
   root = test_xml_parse(
-      arena,
-      "<!DOCTYPE root SYSTEM \"http://example.com/a.dtd\"><root/>", &err);
+      arena, "<!DOCTYPE root SYSTEM \"http://example.com/a.dtd\"><root/>",
+      &err);
   HTILS_TEST_ASSERT(root != null, "SYSTEM DOCTYPE was rejected.");
 
   root = test_xml_parse(
@@ -3293,8 +3533,7 @@ HTILS_TEST(xml_parse_doctype) {
                     "DOCTYPE with an internal subset was rejected.");
 
   root = test_xml_parse(
-      arena,
-      "<!DOCTYPE r [<!ENTITY foo \"bar\">]><r>&foo;</r>", &err);
+      arena, "<!DOCTYPE r [<!ENTITY foo \"bar\">]><r>&foo;</r>", &err);
   HTILS_TEST_ASSERT(root == null && err.message != null,
                     "Custom entity declared in the DTD was expanded.");
 
@@ -3329,12 +3568,12 @@ HTILS_TEST(xml_parse_errors) {
   HTILS_TEST_ASSERT(root == null && err.message != null,
                     "Whitespace-only XML input was accepted.");
 
-  root = test_xml_parse(arena, "<!--c--><?pi data?><r/><!--e--><?pi?>",
-                        &err);
+  root = test_xml_parse(arena, "<!--c--><?pi data?><r/><!--e--><?pi?>", &err);
   HTILS_TEST_ASSERT(root != null && root->as.element.name.len == 1,
                     "Prolog or epilog misc was rejected.");
   root = test_xml_parse(arena, "<!----><r/><!-- - -->", &err);
-  HTILS_TEST_ASSERT(root != null, "Valid empty or hyphen comment was rejected.");
+  HTILS_TEST_ASSERT(root != null,
+                    "Valid empty or hyphen comment was rejected.");
   root = test_xml_parse(arena, "<?xml-stylesheet href=\"x\"?><r/>", &err);
   HTILS_TEST_ASSERT(root != null, "Non-declaration PI target was rejected.");
 
@@ -3408,8 +3647,7 @@ HTILS_TEST(xml_parse_errors) {
   u64 pos = 0;
   pos += (u64)snprintf(wide + pos, sizeof wide - pos, "<r");
   for (u32 i = 0; i < 100; i++)
-    pos += (u64)snprintf(wide + pos, sizeof wide - pos,
-                         " a%u=\"v%u\"", i, i);
+    pos += (u64)snprintf(wide + pos, sizeof wide - pos, " a%u=\"v%u\"", i, i);
   pos += (u64)snprintf(wide + pos, sizeof wide - pos, ">");
   for (u32 i = 0; i < 100; i++)
     pos += (u64)snprintf(wide + pos, sizeof wide - pos, "<c%u/>", i);
@@ -3419,8 +3657,7 @@ HTILS_TEST(xml_parse_errors) {
                         root->as.element.child_len == 100,
                     "Large attribute or child list did not parse.");
   const string *v99 = xml_attr(root, test_xml_name("a99"));
-  HTILS_TEST_ASSERT(v99 && v99->len == 3 &&
-                        memcmp(v99->base, "v99", 3) == 0,
+  HTILS_TEST_ASSERT(v99 && v99->len == 3 && memcmp(v99->base, "v99", 3) == 0,
                     "Attribute array growth lost the last value.");
   const xml_node_t *c99 = xml_child(root, test_xml_name("c99"));
   HTILS_TEST_ASSERT(c99 && c99->as.element.name.len == 3,
@@ -3569,6 +3806,9 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(json_parse_errors);
   HTILS_TEST_RUN(json_write_basic);
   HTILS_TEST_RUN(json_write_failures);
+  HTILS_TEST_RUN(jsonc_parse);
+  HTILS_TEST_RUN(jsonc_write);
+  HTILS_TEST_RUN(json_big_numbers);
 
   HTILS_TEST_RUN(xml_parse_basic);
   HTILS_TEST_RUN(xml_parse_text_entities);
