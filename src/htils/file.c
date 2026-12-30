@@ -1,15 +1,15 @@
 /***********************************/
 
 #include <stdio.h>
+#include <sys/stat.h>
 
+#include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>
 #include <htils/file.h>
 #include <htils/string.h>
 
 #if defined(_WIN32)
-#include <sys/stat.h>
-
 #define fileno _fileno
 #define stat _stat64
 #define fstat _fstati64

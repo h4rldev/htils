@@ -1,9 +1,12 @@
 /***********************************/
 
+#include <stdint.h>
 #include <string.h>
 
+#include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>
+#include <htils/string.h>
 #include <htils/xml.h>
 
 /***********************************/

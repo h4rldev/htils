@@ -8,6 +8,8 @@
 
 /***********************************/
 
+#include <string.h>
+
 #include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>

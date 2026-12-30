@@ -1,12 +1,16 @@
 /***********************************/
 
 #include <float.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>
 #include <htils/kdl.h>
+#include <htils/string.h>
+#include <htils/string_builder.h>
 
 /***********************************/
 
@@ -2391,84 +2395,6 @@ static b32 kdl_number_parse(const u8 *base, u64 len, u64 start,
   *end_out = end;
   return true;
 }
-
-//
-//
-//
-
-/**
- * @brief Counts the decimal digits of an unsigned 64-bit integer.
- *
- * @pre @c value is any 64-bit unsigned integer.
- *
- * @param value The value to measure.
- *
- * @return The digit count from 1 to 20.
- */
-static inline u32 kdl_u64_digits(u64 value) {
-  if (value < 10u)
-    return 1;
-
-  if (value < 100u)
-    return 2;
-
-  if (value < 1000u)
-    return 3;
-
-  if (value < 10000u)
-    return 4;
-
-  if (value < 100000u)
-    return 5;
-
-  if (value < 1000000u)
-    return 6;
-
-  if (value < 10000000u)
-    return 7;
-
-  if (value < 100000000u)
-    return 8;
-
-  if (value < 1000000000u)
-    return 9;
-
-  if (value < 10000000000u)
-    return 10;
-
-  if (value < 100000000000u)
-    return 11;
-
-  if (value < 1000000000000u)
-    return 12;
-
-  if (value < 10000000000000u)
-    return 13;
-
-  if (value < 100000000000000u)
-    return 14;
-
-  if (value < 1000000000000000u)
-    return 15;
-
-  if (value < 10000000000000000u)
-    return 16;
-
-  if (value < 100000000000000000u)
-    return 17;
-
-  if (value < 1000000000000000000u)
-    return 18;
-
-  if (value < UINT64_C(10000000000000000000))
-    return 19;
-
-  return 20;
-}
-
-//
-//
-//
 
 //
 //

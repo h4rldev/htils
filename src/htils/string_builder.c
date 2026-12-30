@@ -6,6 +6,7 @@
 
 #include <htils/arena.h>
 #include <htils/assert.h>
+#include <htils/basictypes.h>
 #include <htils/string.h>
 #include <htils/string_builder.h>
 

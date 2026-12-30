@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include <htils/arena.h>
+#include <htils/basictypes.h>
 #include <htils/sort.h>
 
 /***********************************/

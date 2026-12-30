@@ -1,5 +1,9 @@
+/***********************************/
+
 #include <float.h>
 #include <math.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -21,7 +25,11 @@
 #include <htils/test.h>
 #include <htils/xml.h>
 
+/**********************************/
+
 #ifdef HTILS_THREAD_SAFE
+#include <stdatomic.h>
+
 #ifdef _WIN32
 #include <windows.h>
 #endif

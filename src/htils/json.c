@@ -1,6 +1,8 @@
 /***********************************/
 
 #include <float.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,9 +15,12 @@
 #define JSON_FORCE_INLINE inline
 #endif
 
+#include <htils/arena.h>
 #include <htils/assert.h>
 #include <htils/basictypes.h>
 #include <htils/json.h>
+#include <htils/string.h>
+#include <htils/string_builder.h>
 
 /***********************************/
 

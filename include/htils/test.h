@@ -9,6 +9,7 @@
 /***********************************/
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <htils/arena.h>
 #include <htils/basictypes.h>

@@ -5,7 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <htils/arena.h>
 #include <htils/assert.h>
+#include <htils/basictypes.h>
 #include <htils/darray.h>
 #include <htils/dotenv.h>
 #include <htils/file.h>

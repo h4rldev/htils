@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include <htils/basictypes.h>
 #include <htils/math.h>
 
 /***********************************/

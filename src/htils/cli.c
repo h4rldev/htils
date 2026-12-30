@@ -1,18 +1,16 @@
+/***********************************/
+
 #include <stdio.h>
 #include <string.h>
 
-//
-//
-//
-
 #include <htils/arena.h>
+#include <htils/assert.h>
+#include <htils/basictypes.h>
 #include <htils/cli.h>
 #include <htils/darray.h>
 #include <htils/string.h>
 
-//
-//
-//
+/***********************************/
 
 /**
  * @brief Prints the usage of the cli, generated from its options.
