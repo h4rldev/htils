@@ -1,3 +1,4 @@
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,7 @@
 #include <htils/dotenv.h>
 #include <htils/file.h>
 #include <htils/json.h>
+#include <htils/kdl.h>
 #include <htils/math.h>
 #include <htils/path.h>
 #include <htils/sort.h>
@@ -3762,6 +3764,1473 @@ HTILS_TEST(xml_parse_errors) {
   return HTILS_TEST_PASS;
 }
 
+typedef struct test_kdl_snap {
+  kdl_event_type_t type;
+  string name;
+  string annotation;
+  kdl_value_t value;
+} test_kdl_snap_t;
+
+static string test_kdl_dup(arena_t *arena, string s) {
+  string out = {0};
+  if (s.len == 0)
+    return out;
+
+  out.base = arena_alloc(arena, u8, s.len);
+  memcpy(out.base, s.base, s.len);
+  out.len = s.len;
+  return out;
+}
+
+static kdl_value_t test_kdl_dup_value(arena_t *arena, const kdl_value_t *v) {
+  kdl_value_t out = *v;
+  out.annotation = test_kdl_dup(arena, v->annotation);
+  if (out.type == KDL_VALUE_STRING || out.type == KDL_VALUE_BIG)
+    out.as.text = test_kdl_dup(arena, v->as.text);
+
+  return out;
+}
+
+static i64 test_kdl_collect(arena_t *arena, const string *src,
+                            const kdl_parse_options_t *options,
+                            test_kdl_snap_t *out, u32 cap, kdl_error_t *err) {
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  kdl_parser_t *p = kdl_parser_init(arena, scratch, src, options, err);
+  if (p == null) {
+    arena_free(scratch);
+    return -1;
+  }
+
+  kdl_event_t ev;
+  i64 n = 0;
+  while (kdl_parser_next(p, &ev, err)) {
+    if (ev.type == KDL_EVENT_EOF)
+      break;
+    if ((u64)n >= cap) {
+      arena_free(scratch);
+      return -2;
+    }
+
+    test_kdl_snap_t *s = &out[n];
+    *s = (test_kdl_snap_t){.type = ev.type};
+    if (ev.type == KDL_EVENT_START_NODE) {
+      s->name = test_kdl_dup(arena, ev.as.node.name);
+      s->annotation = test_kdl_dup(arena, ev.as.node.annotation);
+    } else if (ev.type == KDL_EVENT_ARGUMENT) {
+      s->value = test_kdl_dup_value(arena, &ev.as.argument);
+    } else if (ev.type == KDL_EVENT_PROPERTY) {
+      s->name = test_kdl_dup(arena, ev.as.property.name);
+      s->value = test_kdl_dup_value(arena, &ev.as.property.value);
+    }
+
+    n++;
+  }
+
+  arena_free(scratch);
+  return (err != null && err->message != null) ? -1 : n;
+}
+
+static b32 test_kdl_parse_ok(arena_t *arena, const string *src,
+                             const kdl_parse_options_t *options,
+                             kdl_error_t *err) {
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  kdl_parser_t *p = kdl_parser_init(arena, scratch, src, options, err);
+  if (p == null) {
+    arena_free(scratch);
+    return false;
+  }
+
+  kdl_event_t ev;
+  b32 ok = true;
+  for (;;) {
+    if (!kdl_parser_next(p, &ev, err)) {
+      ok = false;
+      break;
+    }
+
+    if (ev.type == KDL_EVENT_EOF)
+      break;
+  }
+
+  arena_free(scratch);
+  return ok;
+}
+
+static b32 test_kdl_str_eq(string a, const cstr *b) {
+  u64 n = (u64)strlen(b);
+  return a.len == n && (n == 0 || memcmp(a.base, b, n) == 0);
+}
+
+static b32 test_kdl_bytes_eq(string a, const void *b, u64 n) {
+  return a.len == n && (n == 0 || memcmp(a.base, b, n) == 0);
+}
+
+static b32 test_kdl_val_eq(const kdl_value_t *a, const kdl_value_t *b) {
+  if (a->type != b->type ||
+      !test_kdl_bytes_eq(a->annotation, b->annotation.base, b->annotation.len))
+    return false;
+
+  switch (a->type) {
+  case KDL_VALUE_NULL:
+    return true;
+  case KDL_VALUE_BOOL:
+    return a->as.boolean == b->as.boolean;
+  case KDL_VALUE_INT:
+    return a->as.integer == b->as.integer;
+  case KDL_VALUE_UINT:
+    return a->as.unsigned_integer == b->as.unsigned_integer;
+  case KDL_VALUE_REAL: {
+    union {
+      f64 d;
+      u64 u;
+    } ua = {.d = a->as.real}, ub = {.d = b->as.real};
+    return ua.u == ub.u;
+  }
+  case KDL_VALUE_BIG:
+  case KDL_VALUE_STRING:
+    return test_kdl_bytes_eq(a->as.text, b->as.text.base, b->as.text.len);
+  default:
+    return false;
+  }
+}
+
+static b32 test_kdl_snap_eq(const test_kdl_snap_t *a,
+                            const test_kdl_snap_t *b) {
+  if (a->type != b->type)
+    return false;
+
+  switch (a->type) {
+  case KDL_EVENT_START_NODE:
+    return test_kdl_bytes_eq(a->name, b->name.base, b->name.len) &&
+           test_kdl_bytes_eq(a->annotation, b->annotation.base,
+                             b->annotation.len);
+  case KDL_EVENT_END_NODE:
+  case KDL_EVENT_EOF:
+    return true;
+  case KDL_EVENT_ARGUMENT:
+    return test_kdl_val_eq(&a->value, &b->value);
+  case KDL_EVENT_PROPERTY:
+    return test_kdl_bytes_eq(a->name, b->name.base, b->name.len) &&
+           test_kdl_val_eq(&a->value, &b->value);
+  default:
+    return false;
+  }
+}
+
+static b32 test_kdl_write_snaps(kdl_writer_t *w, const test_kdl_snap_t *s,
+                                u32 n) {
+  b32 children[64] = {0};
+  u32 depth = 0;
+  for (u32 i = 0; i < n; i++) {
+    switch (s[i].type) {
+    case KDL_EVENT_START_NODE:
+      if (depth > 0 && !children[depth - 1]) {
+        if (!kdl_writer_begin_children(w))
+          return false;
+        children[depth - 1] = true;
+      }
+      if (depth >= 64)
+        return false;
+      children[depth] = false;
+      if (!kdl_writer_emit_node(
+              w, &s[i].name, s[i].annotation.len > 0 ? &s[i].annotation : null))
+        return false;
+      depth++;
+      break;
+    case KDL_EVENT_ARGUMENT:
+      if (depth == 0 || !kdl_writer_emit_arg(w, &s[i].value))
+        return false;
+      break;
+    case KDL_EVENT_PROPERTY:
+      if (depth == 0 || !kdl_writer_emit_property(w, &s[i].name, &s[i].value))
+        return false;
+      break;
+    case KDL_EVENT_END_NODE:
+      if (depth == 0)
+        return false;
+      depth--;
+      if (children[depth] && !kdl_writer_end_children(w))
+        return false;
+      break;
+    default:
+      return false;
+    }
+  }
+
+  return depth == 0 && kdl_writer_finish(w);
+}
+
+static void test_kdl_put(string_builder_t *sb, const u8 *p, u64 n) {
+  if (n == 0)
+    return;
+  string s = {.base = (u8 *)p, .len = n};
+  (void)sb_append(sb, &s);
+}
+
+static b32 test_kdl_token_delim(u8 c) {
+  if (c == 0 || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' ||
+      c == '\f')
+    return true;
+  return strchr("\\/(){};[]\"#=", (int)c) != null;
+}
+
+static b32 test_kdl_normalize_bare_bools(void *user, arena_t *arena,
+                                         const string *src, string *out,
+                                         kdl_error_t *err) {
+  (void)user;
+  (void)err;
+  const u8 *b = src->base;
+  u64 n = src->len;
+  string_builder_t *sb = sb_new(arena, n + 16u);
+  u64 i = 0;
+  while (i < n) {
+    if (i + 1u < n && b[i] == '/' && b[i + 1u] == '/') {
+      u64 st = i;
+      i += 2u;
+      while (i < n && b[i] != '\n')
+        i++;
+      test_kdl_put(sb, b + st, i - st);
+      continue;
+    }
+
+    if (i + 1u < n && b[i] == '/' && b[i + 1u] == '*') {
+      u64 st = i;
+      u32 d = 0;
+      i += 2u;
+      d = 1;
+      while (i < n && d > 0) {
+        if (i + 1u < n && b[i] == '/' && b[i + 1u] == '*') {
+          d++;
+          i += 2u;
+        } else if (i + 1u < n && b[i] == '*' && b[i + 1u] == '/') {
+          d--;
+          i += 2u;
+        } else {
+          i++;
+        }
+      }
+      test_kdl_put(sb, b + st, i - st);
+      continue;
+    }
+
+    if (b[i] == '#') {
+      u64 h = 0;
+      while (i + h < n && b[i + h] == '#')
+        h++;
+      if (i + h < n && b[i + h] == '"') {
+        u64 q = i + h;
+        b32 multi = q + 2u < n && b[q + 1u] == '"' && b[q + 2u] == '"';
+        u64 p = q + (multi ? 3u : 1u);
+        b32 closed = false;
+        while (p < n) {
+          if (multi) {
+            if (p + 3u + h <= n && b[p] == '"' && b[p + 1u] == '"' &&
+                b[p + 2u] == '"') {
+              b32 ok = true;
+              for (u64 k = 0; k < h; k++)
+                if (b[p + 3u + k] != '#')
+                  ok = false;
+              if (ok) {
+                p += 3u + h;
+                closed = true;
+                break;
+              }
+            }
+          } else if (p + 1u + h <= n && b[p] == '"') {
+            b32 ok = true;
+            for (u64 k = 0; k < h; k++)
+              if (b[p + 1u + k] != '#')
+                ok = false;
+            if (ok) {
+              p += 1u + h;
+              closed = true;
+              break;
+            }
+          }
+          p++;
+        }
+        u64 end = closed ? p : n;
+        test_kdl_put(sb, b + i, end - i);
+        i = end;
+        continue;
+      }
+
+      test_kdl_put(sb, b + i, 1u);
+      i++;
+      if (i < n) {
+        u64 st = i;
+        while (i < n && !test_kdl_token_delim(b[i]))
+          i++;
+        test_kdl_put(sb, b + st, i - st);
+      }
+      continue;
+    }
+
+    if (b[i] == '"') {
+      u64 st = i;
+      b32 multi = i + 2u < n && b[i + 1u] == '"' && b[i + 2u] == '"';
+      if (multi) {
+        i += 3u;
+        while (i < n) {
+          if (b[i] == '\\') {
+            i += i + 1u < n ? 2u : 1u;
+            continue;
+          }
+          if (i + 2u < n && b[i] == '"' && b[i + 1u] == '"' &&
+              b[i + 2u] == '"') {
+            i += 3u;
+            break;
+          }
+          i++;
+        }
+      } else {
+        i++;
+        while (i < n) {
+          if (b[i] == '\\') {
+            i += i + 1u < n ? 2u : 1u;
+            continue;
+          }
+          if (b[i] == '"') {
+            i++;
+            break;
+          }
+          i++;
+        }
+      }
+      test_kdl_put(sb, b + st, i - st);
+      continue;
+    }
+
+    if (!test_kdl_token_delim(b[i])) {
+      u64 st = i;
+      while (i < n && !test_kdl_token_delim(b[i]))
+        i++;
+      u64 len = i - st;
+      if (len == 4u && memcmp(b + st, "true", 4u) == 0)
+        test_kdl_put(sb, (const u8 *)"#true", 5u);
+      else if (len == 5u && memcmp(b + st, "false", 5u) == 0)
+        test_kdl_put(sb, (const u8 *)"#false", 6u);
+      else
+        test_kdl_put(sb, b + st, len);
+      continue;
+    }
+
+    test_kdl_put(sb, b + i, 1u);
+    i++;
+  }
+
+  *out = *sb->str;
+  return true;
+}
+
+static b32 test_kdl_rewrite_borrow(void *user, arena_t *arena,
+                                   const string *src, string *out,
+                                   kdl_error_t *err) {
+  (void)user;
+  (void)arena;
+  (void)err;
+  *out = *src;
+  return true;
+}
+
+static b32 test_kdl_rewrite_prefix(void *user, arena_t *arena,
+                                   const string *src, string *out,
+                                   kdl_error_t *err) {
+  const cstr *prefix = user;
+  (void)err;
+  u64 plen = (u64)strlen(prefix);
+  string *s = string_new(arena, plen + src->len);
+  memcpy(s->base, prefix, plen);
+  if (src->len > 0)
+    memcpy(s->base + plen, src->base, src->len);
+  s->len = plen + src->len;
+  *out = *s;
+  return true;
+}
+
+static b32 test_kdl_rewrite_fail(void *user, arena_t *arena, const string *src,
+                                 string *out, kdl_error_t *err) {
+  (void)arena;
+  (void)src;
+  (void)out;
+  cstr *msg = user;
+  if (msg != null && err != null) {
+    err->message = msg;
+    err->offset = 7;
+    err->line = 3;
+    err->column = 2;
+  }
+  return false;
+}
+
+static b32 test_kdl_rewrite_invalid(void *user, arena_t *arena,
+                                    const string *src, string *out,
+                                    kdl_error_t *err) {
+  (void)user;
+  (void)arena;
+  (void)src;
+  (void)err;
+  *out = (string){.base = null, .len = 3};
+  return true;
+}
+
+static b32 test_kdl_rewrite_empty(void *user, arena_t *arena, const string *src,
+                                  string *out, kdl_error_t *err) {
+  (void)user;
+  (void)arena;
+  (void)src;
+  (void)err;
+  *out = (string){.base = null, .len = 0};
+  return true;
+}
+
+HTILS_TEST(kdl_parse_basic) {
+  const string *src = HTILS_STR("// lead\n"
+                                "(doc)root 1 \"two\" p=#true (tag)#null {\n"
+                                "  child; other \\\n"
+                                "    2\n"
+                                "}\n"
+                                "next\n");
+  test_kdl_snap_t ev[32];
+  kdl_error_t err = {(const cstr *)"stale", 9, 9, 9};
+  i64 n = test_kdl_collect(arena, src, null, ev, 32, &err);
+  HTILS_TEST_ASSERT(n == 13, "Basic document event count was wrong.");
+  HTILS_TEST_ASSERT(err.message == null && err.offset == 0 && err.line == 0 &&
+                        err.column == 0,
+                    "Successful parse did not clear the error.");
+
+  HTILS_TEST_ASSERT(ev[0].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[0].name, "root") &&
+                        test_kdl_str_eq(ev[0].annotation, "doc"),
+                    "Root node event was wrong.");
+  HTILS_TEST_ASSERT(ev[1].type == KDL_EVENT_ARGUMENT &&
+                        ev[1].value.type == KDL_VALUE_INT &&
+                        ev[1].value.as.integer == 1,
+                    "First root argument was wrong.");
+  HTILS_TEST_ASSERT(ev[2].type == KDL_EVENT_ARGUMENT &&
+                        ev[2].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(ev[2].value.as.text, "two"),
+                    "Second root argument was wrong.");
+  HTILS_TEST_ASSERT(
+      ev[3].type == KDL_EVENT_PROPERTY && test_kdl_str_eq(ev[3].name, "p") &&
+          ev[3].value.type == KDL_VALUE_BOOL && ev[3].value.as.boolean,
+      "Root property was wrong.");
+  HTILS_TEST_ASSERT(ev[4].type == KDL_EVENT_ARGUMENT &&
+                        ev[4].value.type == KDL_VALUE_NULL &&
+                        test_kdl_str_eq(ev[4].value.annotation, "tag"),
+                    "Annotated null argument was wrong.");
+  HTILS_TEST_ASSERT(ev[5].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[5].name, "child") &&
+                        ev[6].type == KDL_EVENT_END_NODE,
+                    "Semicolon child events were wrong.");
+  HTILS_TEST_ASSERT(ev[7].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[7].name, "other") &&
+                        ev[8].type == KDL_EVENT_ARGUMENT &&
+                        ev[8].value.type == KDL_VALUE_INT &&
+                        ev[8].value.as.integer == 2 &&
+                        ev[9].type == KDL_EVENT_END_NODE,
+                    "Continued line argument was wrong.");
+  HTILS_TEST_ASSERT(ev[10].type == KDL_EVENT_END_NODE &&
+                        ev[11].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[11].name, "next") &&
+                        ev[12].type == KDL_EVENT_END_NODE,
+                    "Root close or following node was wrong.");
+
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  kdl_parser_t *p = kdl_parser_init(arena, scratch, src, null, &err);
+  HTILS_TEST_ASSERT(p != null, "Parser init failed.");
+  kdl_event_t e;
+  HTILS_TEST_ASSERT(kdl_parser_next(p, &e, &err) &&
+                        e.type == KDL_EVENT_START_NODE &&
+                        e.as.node.name.base >= src->base &&
+                        e.as.node.name.base < src->base + src->len,
+                    "Bare node name was not a source slice.");
+  HTILS_TEST_ASSERT(kdl_parser_next(p, &e, &err) &&
+                        e.type == KDL_EVENT_ARGUMENT,
+                    "First argument event was missing.");
+  HTILS_TEST_ASSERT(kdl_parser_next(p, &e, &err) &&
+                        e.type == KDL_EVENT_ARGUMENT &&
+                        e.as.argument.type == KDL_VALUE_STRING &&
+                        e.as.argument.as.text.base >= src->base &&
+                        e.as.argument.as.text.base < src->base + src->len,
+                    "Plain quoted string was not a source slice.");
+  arena_free(scratch);
+
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, null, &err),
+                    "Basic document did not validate.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_parse_values) {
+  const string *src = HTILS_STR(
+      "vals #null #true #false 0 -0 +42 0x2A -0x2a 0o52 0b101010 "
+      "1_000 1__2 1_ 0.5 1.5 1e3 1.5e-2 -0.0 0x2_A 9223372036854775807 "
+      "-9223372036854775808 9223372036854775808 18446744073709551615 "
+      "0xFFFFFFFFFFFFFFFF -0x8000000000000000 18446744073709551616 "
+      "-9223372036854775809 0x123456789abcdef0123456789 #inf #-inf #nan "
+      "1e400 (i8)-1 (tag)#null\n");
+  kdl_value_t expected[40];
+  u32 en = 0;
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_NULL};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BOOL, .as.boolean = true};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BOOL, .as.boolean = false};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 0};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 0};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 42};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 42};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = -42};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 42};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 42};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 1000};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 12};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 1};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 0.5};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1.5};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1000.0};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 0.015};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = -0.0};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 42};
+  expected[en++] =
+      (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = INT64_MAX};
+  expected[en++] =
+      (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = INT64_MIN};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_UINT,
+                                 .as.unsigned_integer = 9223372036854775808ULL};
+  expected[en++] =
+      (kdl_value_t){.type = KDL_VALUE_UINT, .as.unsigned_integer = UINT64_MAX};
+  expected[en++] =
+      (kdl_value_t){.type = KDL_VALUE_UINT, .as.unsigned_integer = UINT64_MAX};
+  expected[en++] =
+      (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = INT64_MIN};
+  expected[en++] = (kdl_value_t){
+      .type = KDL_VALUE_BIG,
+      .as.text = {.base = (u8 *)"18446744073709551616", .len = 20}};
+  expected[en++] = (kdl_value_t){
+      .type = KDL_VALUE_BIG,
+      .as.text = {.base = (u8 *)"-9223372036854775809", .len = 20}};
+  expected[en++] = (kdl_value_t){
+      .type = KDL_VALUE_BIG,
+      .as.text = {.base = (u8 *)"0x123456789abcdef0123456789", .len = 27}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                                 .as.text = {.base = (u8 *)"#inf", .len = 4}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                                 .as.text = {.base = (u8 *)"#-inf", .len = 5}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                                 .as.text = {.base = (u8 *)"#nan", .len = 4}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                                 .as.text = {.base = (u8 *)"1e400", .len = 5}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_INT,
+                                 .as.integer = -1,
+                                 .annotation = {.base = (u8 *)"i8", .len = 2}};
+  expected[en++] = (kdl_value_t){.type = KDL_VALUE_NULL,
+                                 .annotation = {.base = (u8 *)"tag", .len = 3}};
+  HTILS_TEST_ASSERT(en == 34u, "Test expectation count was wrong.");
+
+  test_kdl_snap_t ev[48];
+  kdl_error_t err = {0};
+  i64 n = test_kdl_collect(arena, src, null, ev, 48, &err);
+  HTILS_TEST_ASSERT(n == (i64)(en + 2u),
+                    "Value document event count was wrong.");
+  HTILS_TEST_ASSERT(ev[0].type == KDL_EVENT_START_NODE &&
+                        ev[en + 1u].type == KDL_EVENT_END_NODE,
+                    "Value document node framing was wrong.");
+  for (u32 i = 0; i < en; i++) {
+    HTILS_TEST_ASSERT(ev[i + 1u].type == KDL_EVENT_ARGUMENT,
+                      "Expected an argument event.");
+    if (!test_kdl_val_eq(&ev[i + 1u].value, &expected[i]))
+      fprintf(stderr, "value mismatch at index %u\n", i);
+    HTILS_TEST_ASSERT(test_kdl_val_eq(&ev[i + 1u].value, &expected[i]),
+                      "Parsed numeric or keyword value differed.");
+  }
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, null, &err),
+                    "Value document did not validate.");
+
+  const cstr *bad[] = {
+      "node .5\n",     "node 0x\n",    "node 0x2G\n",  "node 1e\n",
+      "node 1e+\n",    "node 1._5\n",  "node 0b102\n", "node 0o8\n",
+      "node 0x_1\n",   "node 1.2.3\n", "node 1e2.3\n", "node 0x1p2\n",
+      "node 123abc\n",
+  };
+  for (u64 i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+    string *s = string_from_cstr(arena, bad[i]);
+    err = (kdl_error_t){(const cstr *)"stale", 1, 1, 1};
+    HTILS_TEST_ASSERT(!kdl_validate(arena, s, null, &err),
+                      "Malformed number validated.");
+    HTILS_TEST_ASSERT(err.message != null && err.line == 1 && err.column > 0,
+                      "Malformed number did not report a location.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_parse_strings) {
+  const string *src =
+      HTILS_STR("esc \"\\\"\\\\\\b\\f\\n\\r\\t\\s\\u{41}\\u{1f600}\"\n"
+                "line \"a\\\n    b\"\n"
+                "raw1 #\"a\\nb\"#\n"
+                "raw2 ##\"a\"#b\"##\n"
+                "multi \"\"\"\n"
+                "  a\n"
+                "\n"
+                "    b\n"
+                "  \"\"\"\n"
+                "rawm #\"\"\"\n"
+                "  a\n"
+                "  b\n"
+                "  \"\"\"#\n");
+  test_kdl_snap_t ev[32];
+  kdl_error_t err = {0};
+  i64 n = test_kdl_collect(arena, src, null, ev, 32, &err);
+  HTILS_TEST_ASSERT(n == 18, "String document event count was wrong.");
+  const u8 esc_expect[] = {'"', '\\', '\b', '\f', '\n', '\r', '\t',
+                           ' ', 'A',  0xF0, 0x9F, 0x98, 0x80};
+  const u8 raw1_expect[] = {'a', '\\', 'n', 'b'};
+  const u8 raw2_expect[] = {'a', '"', '#', 'b'};
+  const u8 multi_expect[] = {'a', '\n', '\n', ' ', ' ', 'b'};
+  const u8 rawm_expect[] = {'a', '\n', 'b'};
+  HTILS_TEST_ASSERT(
+      ev[1].type == KDL_EVENT_ARGUMENT &&
+          ev[1].value.type == KDL_VALUE_STRING &&
+          test_kdl_bytes_eq(ev[1].value.as.text, esc_expect, sizeof esc_expect),
+      "Escape string decoded wrongly.");
+  HTILS_TEST_ASSERT(ev[4].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(ev[4].value.as.text, "ab"),
+                    "Whitespace escape in string decoded wrongly.");
+  HTILS_TEST_ASSERT(ev[7].value.type == KDL_VALUE_STRING &&
+                        test_kdl_bytes_eq(ev[7].value.as.text, raw1_expect,
+                                          sizeof raw1_expect),
+                    "Single raw string was wrong.");
+  HTILS_TEST_ASSERT(ev[10].value.type == KDL_VALUE_STRING &&
+                        test_kdl_bytes_eq(ev[10].value.as.text, raw2_expect,
+                                          sizeof raw2_expect),
+                    "Hashed raw string was wrong.");
+  HTILS_TEST_ASSERT(ev[13].value.type == KDL_VALUE_STRING &&
+                        test_kdl_bytes_eq(ev[13].value.as.text, multi_expect,
+                                          sizeof multi_expect),
+                    "Multiline quoted dedent was wrong.");
+  HTILS_TEST_ASSERT(ev[16].value.type == KDL_VALUE_STRING &&
+                        test_kdl_bytes_eq(ev[16].value.as.text, rawm_expect,
+                                          sizeof rawm_expect),
+                    "Multiline raw dedent was wrong.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, null, &err),
+                    "String document did not validate.");
+
+  const cstr *bad[] = {
+      "node \"\\x\"\n",
+      "node \"\\u{}\"\n",
+      "node \"\\u{d800}\"\n",
+      "node \"\\u{110000}\"\n",
+      "node \"\\u{0000001}\"\n",
+      "node \"abc\n",
+      "node \"\"\"abc\"\"\"\n",
+      "node \"\"\"\n  a\n b\n  \"\"\"\n",
+      "node #\"a\nb\"\n",
+      "node #\"abc\"\n",
+      "node #\"\"\"\n  a\n  \"\"\"\n",
+      "node \"\xff\"\n",
+  };
+  for (u64 i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+    string *s = string_from_cstr(arena, bad[i]);
+    err = (kdl_error_t){0};
+    HTILS_TEST_ASSERT(!kdl_validate(arena, s, null, &err) &&
+                          err.message != null,
+                      "Malformed string validated.");
+  }
+
+  const u8 nul_bytes[] = {'n', 'o', 'd', 'e', ' ', '"', 'a', 0, 'b', '"', '\n'};
+  string nul_src = {.base = (u8 *)nul_bytes, .len = sizeof nul_bytes};
+  err = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, &nul_src, null, &err) &&
+                        err.message != null && err.line == 1,
+                    "NUL literal in string validated.");
+
+  const string *nl = HTILS_STR("node \"a\nb\"\n");
+  kdl_error_t e1 = {0}, e2 = {0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, nl, null, &e1) && e1.message != null &&
+                        e1.offset == 7 && e1.line == 1 && e1.column == 8,
+                    "Single-line quoted newline location was wrong.");
+
+  const string *crlf = HTILS_STR("node\r\n\tbad \"unterminated");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, crlf, null, &e1) && e1.offset == 11 &&
+                        e1.line == 2 && e1.column == 6,
+                    "CRLF error location was wrong.");
+
+  const string *cr = HTILS_STR("node\ra \"unterminated");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, cr, null, &e1) && e1.offset == 7 &&
+                        e1.line == 2 && e1.column == 3,
+                    "Bare CR error location was wrong.");
+
+  const u8 nel_bytes[] = {'n', 'o', 'd', 'e', 0xC2, 0x85, 'a', ' ', '"', 'x'};
+  string nel = {.base = (u8 *)nel_bytes, .len = sizeof nel_bytes};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, &nel, null, &e1) && e1.offset == 8 &&
+                        e1.line == 2 && e1.column == 3,
+                    "NEL newline error location was wrong.");
+
+  e1 = (kdl_error_t){0};
+  e2 = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, nl, null, &e1) &&
+                        !test_kdl_parse_ok(arena, nl, null, &e2) &&
+                        e1.message != null && e2.message != null &&
+                        strcmp(e1.message, e2.message) == 0 &&
+                        e1.offset == e2.offset && e1.line == e2.line &&
+                        e1.column == e2.column,
+                    "Parser and validator error disagree.");
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_parse_comments_slashdash) {
+  const string *src = HTILS_STR("// line comment\n"
+                                "/* block /* nested */ still */\n"
+                                "a 1; b 2\n"
+                                "c /* mid */ 3 // tail\n"
+                                "/- skipped 1 p=#true { child; }\n"
+                                "d /- 9 8 /- p=#true p=#false 7 /- { z; }\n"
+                                "n /--1.0 2.0\n");
+  test_kdl_snap_t ev[32];
+  kdl_error_t err = {0};
+  i64 n = test_kdl_collect(arena, src, null, ev, 32, &err);
+  HTILS_TEST_ASSERT(n == 17, "Slashdash document event count was wrong.");
+  HTILS_TEST_ASSERT(
+      ev[0].type == KDL_EVENT_START_NODE && test_kdl_str_eq(ev[0].name, "a") &&
+          ev[1].value.type == KDL_VALUE_INT && ev[1].value.as.integer == 1,
+      "First statement after comments was wrong.");
+  HTILS_TEST_ASSERT(ev[3].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[3].name, "b") &&
+                        ev[4].value.as.integer == 2,
+                    "Semicolon separated node was wrong.");
+  HTILS_TEST_ASSERT(ev[6].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[6].name, "c") &&
+                        ev[7].value.as.integer == 3,
+                    "Inline comment node was wrong.");
+  HTILS_TEST_ASSERT(
+      ev[9].type == KDL_EVENT_START_NODE && test_kdl_str_eq(ev[9].name, "d") &&
+          ev[10].value.type == KDL_VALUE_INT && ev[10].value.as.integer == 8 &&
+          ev[11].type == KDL_EVENT_PROPERTY &&
+          test_kdl_str_eq(ev[11].name, "p") &&
+          ev[11].value.type == KDL_VALUE_BOOL && !ev[11].value.as.boolean &&
+          ev[12].value.type == KDL_VALUE_INT && ev[12].value.as.integer == 7 &&
+          ev[13].type == KDL_EVENT_END_NODE,
+      "Slashdash argument or property was wrong.");
+  HTILS_TEST_ASSERT(ev[14].type == KDL_EVENT_START_NODE &&
+                        test_kdl_str_eq(ev[14].name, "n") &&
+                        ev[15].value.type == KDL_VALUE_REAL &&
+                        ev[15].value.as.real == 2.0,
+                    "Slashdash negative number was wrong.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, null, &err),
+                    "Slashdash document did not validate.");
+
+  const cstr *bad[] = {
+      "/-\n",
+      "/- {\n  a\n}\n",
+      "a {\n",
+      "a }\n",
+      ";\n",
+      "/* unclosed\n",
+      "/* /* nested */\n",
+      "node p=/- 1\n",
+      "node (bad\n",
+      "node () 1\n",
+      "node (a)(b) 1\n",
+  };
+  for (u64 i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+    string *s = string_from_cstr(arena, bad[i]);
+    err = (kdl_error_t){0};
+    HTILS_TEST_ASSERT(!kdl_validate(arena, s, null, &err) &&
+                          err.message != null,
+                      "Malformed comment, slashdash, or structure validated.");
+  }
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_depth_and_number_limits) {
+  string_builder_t *sb = sb_new(arena, 256);
+  for (u32 i = 0; i < 512; i++)
+    sb_append_cstr(sb, "n {\n");
+  for (u32 i = 0; i < 512; i++)
+    sb_append_cstr(sb, "}\n");
+  kdl_error_t err = {0};
+  HTILS_TEST_ASSERT(kdl_validate(arena, sb->str, null, &err),
+                    "512 nested child blocks did not validate.");
+  HTILS_TEST_ASSERT(test_kdl_parse_ok(arena, sb->str, null, &err),
+                    "512 nested child blocks did not parse.");
+
+  string_builder_t *sb513 = sb_new(arena, 256);
+  for (u32 i = 0; i < 513; i++)
+    sb_append_cstr(sb513, "n {\n");
+  for (u32 i = 0; i < 513; i++)
+    sb_append_cstr(sb513, "}\n");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, sb513->str, null, &err) &&
+                        err.message != null,
+                    "513 nested child blocks validated.");
+  HTILS_TEST_ASSERT(!test_kdl_parse_ok(arena, sb513->str, null, &err),
+                    "513 nested child blocks parsed.");
+
+  kdl_parse_options_t opts = {.max_depth = 2};
+  const string *fit = HTILS_STR("a { b { c; } }\n");
+  const string *too_deep = HTILS_STR("a { b { c { } } }\n");
+  HTILS_TEST_ASSERT(kdl_validate(arena, fit, &opts, &err),
+                    "Depth exactly at cap was rejected.");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, too_deep, &opts, &err) &&
+                        err.message != null,
+                    "Depth above cap was accepted.");
+
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  string_builder_t *deep = sb_new(arena, 1024);
+  for (u32 i = 0; i < 1024; i++)
+    sb_append_cstr(deep, "n {\n");
+  for (u32 i = 0; i < 1024; i++)
+    sb_append_cstr(deep, "}\n");
+  opts.max_depth = 1024;
+  kdl_parser_t *p = kdl_parser_init(arena, scratch, deep->str, &opts, &err);
+  HTILS_TEST_ASSERT(p != null, "Deep parser init failed.");
+  kdl_event_t e;
+  u64 count = 0;
+  while (kdl_parser_next(p, &e, &err)) {
+    if (e.type == KDL_EVENT_EOF)
+      break;
+    count++;
+    HTILS_TEST_ASSERT(count < 4096u, "Deep parser did not terminate.");
+  }
+  HTILS_TEST_ASSERT(err.message == null && count == 2048u,
+                    "Heap grown child stack parse failed.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, deep->str, &opts, &err),
+                    "Heap grown child stack validation failed.");
+  arena_free(scratch);
+
+  string_builder_t *num = sb_new(arena, 600);
+  sb_append_cstr(num, "n ");
+  for (u32 i = 0; i < 511; i++)
+    sb_append_cstr(num, "9");
+  sb_append_cstr(num, "\n");
+  HTILS_TEST_ASSERT(kdl_validate(arena, num->str, null, &err),
+                    "511 byte numeric token was rejected.");
+  string_builder_t *num512 = sb_new(arena, 600);
+  sb_append_cstr(num512, "n ");
+  for (u32 i = 0; i < 512; i++)
+    sb_append_cstr(num512, "9");
+  sb_append_cstr(num512, "\n");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, num512->str, null, &err) &&
+                        err.message != null,
+                    "512 byte numeric token was accepted.");
+  HTILS_TEST_ASSERT(!test_kdl_parse_ok(arena, num512->str, null, &err),
+                    "512 byte numeric token parsed.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_validator_matches_parser) {
+  const cstr *fixtures[] = {
+      "",
+      "node\n",
+      "(tag)node 1 2 p=#true p=#false {\n  child; other\n}\n",
+      "n true false truex x.true\n",
+      "n #null #true #false #inf #-inf #nan 1e400\n",
+      "n 0x2A 0o52 0b101010 1_000 1__2 1_ 0.5 1.5 1e3 1.5e-2\n",
+      "n #\"raw\" ##\"a\"#b\"## #\"\"\"\n  a\n  \"\"\"#\n",
+      "n \"\"\"\n  a\n\n    b\n  \"\"\"\n",
+      "// c\n/* /* n */ n */\na 1; b 2\n",
+      "/- skipped {\n x\n}\nd /- 9 8 /- p=1 q=2 /- { z; } 7\n",
+      "\xEF\xBB\xBFnode 1\n",
+      "n \"unterminated\n",
+      "n .5\n",
+      "n 0x\n",
+      "n \"\\u{d800}\"\n",
+      "n { a\n",
+      "n }\n",
+      "n /- p=1 q=2\n",
+      "a { b { c { } } }\n",
+      "n 512bytes...\n",
+  };
+  kdl_error_t ve = {0}, pe = (kdl_error_t){0};
+  for (u64 i = 0; i < sizeof fixtures / sizeof fixtures[0] - 1; i++) {
+    string empty_fixture = {0};
+    string *sp = fixtures[i][0] == '\0' ? &empty_fixture
+                                        : string_from_cstr(arena, fixtures[i]);
+    ve = (kdl_error_t){0};
+    pe = (kdl_error_t){0};
+    b32 v = kdl_validate(arena, sp, null, &ve);
+    b32 p = test_kdl_parse_ok(arena, sp, null, &pe);
+    HTILS_TEST_ASSERT(v == p, "Validator and parser disagreed.");
+    if (!v) {
+      HTILS_TEST_ASSERT(ve.message != null && pe.message != null &&
+                            strcmp(ve.message, pe.message) == 0 &&
+                            ve.offset == pe.offset && ve.line == pe.line &&
+                            ve.column == pe.column,
+                        "Validator and parser error details differed.");
+    }
+  }
+
+  string *huge = string_from_cstr(arena, "n ");
+  string_builder_t *sb = sb_new(arena, 600);
+  sb_append(sb, huge);
+  for (u32 i = 0; i < 512; i++)
+    sb_append_cstr(sb, "9");
+  ve = (kdl_error_t){0};
+  pe = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, sb->str, null, &ve) &&
+                        !test_kdl_parse_ok(arena, sb->str, null, &pe) &&
+                        ve.message != null && pe.message != null &&
+                        strcmp(ve.message, pe.message) == 0 &&
+                        ve.offset == pe.offset && ve.line == pe.line &&
+                        ve.column == pe.column,
+                    "Long numeric token agreement failed.");
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_rewrite_and_dialect) {
+  const string *src = HTILS_STR("node 1\n");
+  kdl_parse_options_t opts = {.rewrite = test_kdl_rewrite_borrow};
+  test_kdl_snap_t ev[8];
+  kdl_error_t err = {0};
+  i64 n = test_kdl_collect(arena, src, &opts, ev, 8, &err);
+  HTILS_TEST_ASSERT(n == 3 && ev[0].type == KDL_EVENT_START_NODE &&
+                        ev[1].value.as.integer == 1,
+                    "Borrowed rewrite event stream differed.");
+  arena_t *bscratch = arena_new(8192, 4096);
+  kdl_parser_t *bp = kdl_parser_init(arena, bscratch, src, &opts, &err);
+  kdl_event_t be = {0};
+  HTILS_TEST_ASSERT(bp != null && kdl_parser_next(bp, &be, &err) &&
+                        be.type == KDL_EVENT_START_NODE &&
+                        be.as.node.name.base == src->base &&
+                        be.as.node.name.len == 4,
+                    "Borrowed rewrite did not preserve source slices.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, &opts, &err),
+                    "Borrowed rewrite validation failed.");
+
+  u64 used = arena_get_stats(arena).used;
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, null, &err),
+                    "Strict validation failed.");
+  HTILS_TEST_ASSERT(arena_get_stats(arena).used == used,
+                    "Strict validation allocated arena bytes.");
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_prefix,
+                               .rewrite_user = (void *)"// c\n"};
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, &opts, &err),
+                    "Prefix rewrite validation failed.");
+  HTILS_TEST_ASSERT(arena_get_stats(arena).used == used,
+                    "Rewrite validation did not roll back arena bytes.");
+
+  const string *bad_src = HTILS_STR("node \"unterminated");
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_prefix,
+                               .rewrite_user = (void *)"// c\n"};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, bad_src, &opts, &err) &&
+                        err.offset == 10 && err.line == 2 && err.column == 6,
+                    "Rewritten source error location was wrong.");
+  HTILS_TEST_ASSERT(!test_kdl_parse_ok(arena, bad_src, &opts, &err) &&
+                        err.offset == 10 && err.line == 2 && err.column == 6,
+                    "Parser rewritten source error location was wrong.");
+
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_fail,
+                               .rewrite_user = (void *)"nope"};
+  err = (kdl_error_t){0};
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  HTILS_TEST_ASSERT(kdl_parser_init(arena, scratch, src, &opts, &err) == null &&
+                        err.message != null &&
+                        strcmp(err.message, "nope") == 0 && err.offset == 7 &&
+                        err.line == 3 && err.column == 2,
+                    "Parser hook failure was not propagated.");
+  err = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, src, &opts, &err) &&
+                        err.message != null &&
+                        strcmp(err.message, "nope") == 0 && err.offset == 7 &&
+                        err.line == 3 && err.column == 2,
+                    "Validator hook failure was not propagated.");
+  arena_free(scratch);
+
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_fail,
+                               .rewrite_user = null};
+  err = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, src, &opts, &err) &&
+                        err.message != null &&
+                        strcmp(err.message, "rewrite failed") == 0 &&
+                        err.offset == 0 && err.line == 1 && err.column == 1,
+                    "Hook failure without error was not defaulted.");
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_invalid};
+  err = (kdl_error_t){0};
+  HTILS_TEST_ASSERT(
+      !kdl_validate(arena, src, &opts, &err) && err.message != null &&
+          strcmp(err.message, "rewrite returned invalid source") == 0,
+      "Invalid rewritten source was not rejected.");
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_rewrite_empty};
+  HTILS_TEST_ASSERT(kdl_validate(arena, src, &opts, &err),
+                    "Empty rewritten source was not accepted.");
+
+  const string *conjure = HTILS_STR("// true false comment\n"
+                                    "/* /* true false */ false */\n"
+                                    "n1 true false truex x.true\n"
+                                    "n2 \"true\" #\"false\"# ##\"true\"##\n"
+                                    "n3 \"\"\"\n"
+                                    "  true\n"
+                                    "  \"\"\"\n"
+                                    "n4 #\"\"\"\n"
+                                    "  false\n"
+                                    "  \"\"\"#\n"
+                                    "n5 p=true q=false\n"
+                                    "n6 #true #false\n");
+  HTILS_TEST_ASSERT(!kdl_validate(arena, conjure, null, &err),
+                    "Strict parser accepted bare booleans.");
+  opts = (kdl_parse_options_t){.rewrite = test_kdl_normalize_bare_bools};
+  HTILS_TEST_ASSERT(kdl_validate(arena, conjure, &opts, &err),
+                    "Bare-boolean hook output did not validate.");
+  test_kdl_snap_t cev[48];
+  n = test_kdl_collect(arena, conjure, &opts, cev, 48, &err);
+  HTILS_TEST_ASSERT(n == 25, "Dialect event count was wrong.");
+  HTILS_TEST_ASSERT(
+      cev[1].type == KDL_EVENT_ARGUMENT &&
+          cev[1].value.type == KDL_VALUE_BOOL && cev[1].value.as.boolean &&
+          cev[2].type == KDL_EVENT_ARGUMENT &&
+          cev[2].value.type == KDL_VALUE_BOOL && !cev[2].value.as.boolean,
+      "Bare booleans were not replaced as values.");
+  HTILS_TEST_ASSERT(cev[3].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[3].value.as.text, "truex") &&
+                        cev[4].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[4].value.as.text, "x.true"),
+                    "Partial boolean identifiers were rewritten.");
+  HTILS_TEST_ASSERT(cev[7].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[7].value.as.text, "true") &&
+                        cev[8].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[8].value.as.text, "false") &&
+                        cev[9].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[9].value.as.text, "true"),
+                    "Raw or quoted boolean text was rewritten.");
+  HTILS_TEST_ASSERT(cev[12].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[12].value.as.text, "true") &&
+                        cev[15].value.type == KDL_VALUE_STRING &&
+                        test_kdl_str_eq(cev[15].value.as.text, "false"),
+                    "Multiline boolean text was rewritten.");
+  HTILS_TEST_ASSERT(
+      cev[18].type == KDL_EVENT_PROPERTY &&
+          test_kdl_str_eq(cev[18].name, "p") &&
+          cev[18].value.type == KDL_VALUE_BOOL && cev[18].value.as.boolean &&
+          cev[19].type == KDL_EVENT_PROPERTY &&
+          test_kdl_str_eq(cev[19].name, "q") &&
+          cev[19].value.type == KDL_VALUE_BOOL && !cev[19].value.as.boolean,
+      "Bare boolean properties were not rewritten.");
+  HTILS_TEST_ASSERT(
+      cev[22].value.type == KDL_VALUE_BOOL && cev[22].value.as.boolean &&
+          cev[23].value.type == KDL_VALUE_BOOL && !cev[23].value.as.boolean,
+      "Explicit boolean keywords were corrupted.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_writer_basic) {
+  string_builder_t *sb = sb_new(arena, 64);
+  kdl_writer_t *w = kdl_writer_init(arena, sb, null);
+  HTILS_TEST_ASSERT(w != null, "Writer init failed.");
+  HTILS_TEST_ASSERT(
+      kdl_writer_emit_node(w, HTILS_STR("node"), HTILS_STR("meta")),
+      "Node emit failed.");
+  kdl_value_t one = {.type = KDL_VALUE_INT, .as.integer = 1};
+  string prop_val_text = {.base = (u8 *)"x y", .len = 3};
+  kdl_value_t prop_val = {.type = KDL_VALUE_STRING, .as.text = prop_val_text};
+  HTILS_TEST_ASSERT(kdl_writer_emit_arg(w, &one), "Argument emit failed.");
+  HTILS_TEST_ASSERT(kdl_writer_emit_property(w, HTILS_STR("a b"), &prop_val),
+                    "Property emit failed.");
+  HTILS_TEST_ASSERT(kdl_writer_begin_children(w), "Begin children failed.");
+  kdl_value_t yes = {.type = KDL_VALUE_BOOL, .as.boolean = true};
+  HTILS_TEST_ASSERT(
+      kdl_writer_emit_node(w, HTILS_STR("child"), HTILS_STR("t")) &&
+          kdl_writer_emit_arg(w, &yes),
+      "Child node emit failed.");
+  kdl_value_t nothing = {.type = KDL_VALUE_NULL};
+  HTILS_TEST_ASSERT(kdl_writer_emit_node(w, HTILS_STR("other"), null) &&
+                        kdl_writer_emit_arg(w, &nothing),
+                    "Null child emit failed.");
+  HTILS_TEST_ASSERT(kdl_writer_end_children(w), "End children failed.");
+  HTILS_TEST_ASSERT(kdl_writer_finish(w), "Writer finish failed.");
+  const cstr *expect = "(meta)node 1 \"a b\"=\"x y\" {\n"
+                       "    (t)child #true\n"
+                       "    other #null\n"
+                       "}";
+  HTILS_TEST_ASSERT(test_kdl_str_eq(*sb->str, expect),
+                    "Canonical writer output was wrong.");
+  kdl_error_t err = {0};
+  HTILS_TEST_ASSERT(kdl_validate(arena, sb->str, null, &err),
+                    "Writer output did not validate.");
+
+  kdl_write_options_t opts = {.indent = 2,
+                              .quote_all_names = true,
+                              .ascii_only = true,
+                              .trailing_newline = true};
+  string_builder_t *sb2 = sb_new(arena, 64);
+  kdl_writer_t *w2 = kdl_writer_init(arena, sb2, &opts);
+  kdl_value_t strv = {.type = KDL_VALUE_STRING,
+                      .as.text = {.base = (u8 *)"\xc3\xa9\n\"", .len = 4}};
+  kdl_value_t okv = {.type = KDL_VALUE_STRING,
+                     .as.text = {.base = (u8 *)"ok", .len = 2}};
+  kdl_value_t neg = {.type = KDL_VALUE_INT, .as.integer = -5};
+  HTILS_TEST_ASSERT(kdl_writer_emit_node(w2, HTILS_STR("n"), HTILS_STR("t")) &&
+                        kdl_writer_emit_arg(w2, &strv) &&
+                        kdl_writer_emit_property(w2, HTILS_STR("p"), &okv) &&
+                        kdl_writer_begin_children(w2) &&
+                        kdl_writer_emit_node(w2, HTILS_STR("kid"), null) &&
+                        kdl_writer_emit_arg(w2, &neg) &&
+                        kdl_writer_end_children(w2) && kdl_writer_finish(w2),
+                    "Option writer calls failed.");
+  const cstr *expect2 = "(t)\"n\" \"\\u{e9}\\n\\\"\" \"p\"=\"ok\" {\n"
+                        "  \"kid\" -5\n"
+                        "}\n";
+  HTILS_TEST_ASSERT(test_kdl_str_eq(*sb2->str, expect2),
+                    "Option writer output was wrong.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, sb2->str, null, &err),
+                    "Option writer output did not validate.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_writer_roundtrip) {
+  const u8 utf8_bytes[] = {'h', 0xC3, 0xA9, 'l',  'l',
+                           'o', ' ',  0xE2, 0x98, 0x83};
+  const u8 ctrl_bytes[] = {'\b', '\f', '\n', '\r', '\t', 0x0B, 0x1F, 0x7F};
+  kdl_value_t vals[40];
+  u32 vn = 0;
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_NULL};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_BOOL, .as.boolean = true};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_BOOL, .as.boolean = false};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 0};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = 1};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = -1};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = INT64_MAX};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT, .as.integer = INT64_MIN};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_UINT,
+                             .as.unsigned_integer = 9223372036854775808ULL};
+  vals[vn++] =
+      (kdl_value_t){.type = KDL_VALUE_UINT, .as.unsigned_integer = UINT64_MAX};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 0.0};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = -0.0};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1.0};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = -1.0};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1.5};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 0.1};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1e20};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 1e-20};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = DBL_MAX};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = DBL_MIN};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 5e-324};
+  vals[vn++] =
+      (kdl_value_t){.type = KDL_VALUE_REAL, .as.real = 3.141592653589793};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                             .as.text = {.base = (u8 *)"#inf", .len = 4}};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                             .as.text = {.base = (u8 *)"#-inf", .len = 5}};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_BIG,
+                             .as.text = {.base = (u8 *)"#nan", .len = 4}};
+  vals[vn++] = (kdl_value_t){
+      .type = KDL_VALUE_BIG,
+      .as.text = {.base = (u8 *)"18446744073709551616", .len = 20}};
+  vals[vn++] = (kdl_value_t){
+      .type = KDL_VALUE_BIG,
+      .as.text = {.base = (u8 *)"0x10000000000000000", .len = 19}};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_STRING};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_STRING,
+                             .as.text = {.base = (u8 *)"plain", .len = 5}};
+  vals[vn++] =
+      (kdl_value_t){.type = KDL_VALUE_STRING,
+                    .as.text = {.base = (u8 *)"quote\"slash\\", .len = 12}};
+  vals[vn++] = (kdl_value_t){
+      .type = KDL_VALUE_STRING,
+      .as.text = {.base = (u8 *)ctrl_bytes, .len = sizeof ctrl_bytes}};
+  vals[vn++] = (kdl_value_t){
+      .type = KDL_VALUE_STRING,
+      .as.text = {.base = (u8 *)utf8_bytes, .len = sizeof utf8_bytes}};
+  vals[vn++] = (kdl_value_t){.type = KDL_VALUE_INT,
+                             .annotation = {.base = (u8 *)"tag name", .len = 8},
+                             .as.integer = 7};
+  HTILS_TEST_ASSERT(vn == 33u, "Roundtrip value count was wrong.");
+
+  test_kdl_snap_t expect[40];
+  expect[0] = (test_kdl_snap_t){.type = KDL_EVENT_START_NODE,
+                                .name = {.base = (u8 *)"vals", .len = 4}};
+  for (u32 i = 0; i < vn; i++)
+    expect[i + 1u] =
+        (test_kdl_snap_t){.type = KDL_EVENT_ARGUMENT, .value = vals[i]};
+  expect[vn + 1u] = (test_kdl_snap_t){.type = KDL_EVENT_END_NODE};
+
+  for (u32 mode = 0; mode < 2u; mode++) {
+    string_builder_t *sb = sb_new(arena, 256);
+    kdl_write_options_t opts = {.ascii_only = mode == 1u};
+    kdl_writer_t *w = kdl_writer_init(arena, sb, &opts);
+    HTILS_TEST_ASSERT(kdl_writer_emit_node(w, HTILS_STR("vals"), null),
+                      "Roundtrip node emit failed.");
+    for (u32 i = 0; i < vn; i++)
+      HTILS_TEST_ASSERT(kdl_writer_emit_arg(w, &vals[i]),
+                        "Roundtrip value emit failed.");
+    HTILS_TEST_ASSERT(kdl_writer_finish(w), "Roundtrip writer finish failed.");
+    kdl_error_t err = {0};
+    HTILS_TEST_ASSERT(kdl_validate(arena, sb->str, null, &err),
+                      "Roundtrip output did not validate.");
+    test_kdl_snap_t got[40];
+    i64 gn = test_kdl_collect(arena, sb->str, null, got, 40, &err);
+    HTILS_TEST_ASSERT(gn == (i64)(vn + 2u), "Roundtrip event count differed.");
+    for (u32 i = 0; i < vn + 2u; i++)
+      HTILS_TEST_ASSERT(test_kdl_snap_eq(&expect[i], &got[i]),
+                        "Roundtrip event value differed.");
+  }
+
+  const string *name_src = HTILS_STR(
+      "\"\"\n\"true\"\n\"123\"\n\"a b\"\n\"a\\\"b\"\n\"a/b\"\n\"-inf\"\n"
+      "\"a\\\\b\"\n");
+  test_kdl_snap_t names[32];
+  kdl_error_t err = {0};
+  i64 nn = test_kdl_collect(arena, name_src, null, names, 32, &err);
+  HTILS_TEST_ASSERT(nn == 16, "Name fixture event count was wrong.");
+  string_builder_t *nsb = sb_new(arena, 128);
+  kdl_writer_t *nw = kdl_writer_init(arena, nsb, null);
+  HTILS_TEST_ASSERT(test_kdl_write_snaps(nw, names, (u32)nn),
+                    "Name fixture writer failed.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, nsb->str, null, &err),
+                    "Name fixture output did not validate.");
+  test_kdl_snap_t nGot[32];
+  i64 ngn = test_kdl_collect(arena, nsb->str, null, nGot, 32, &err);
+  HTILS_TEST_ASSERT(ngn == nn, "Name fixture roundtrip count differed.");
+  for (u32 i = 0; i < (u32)nn; i++)
+    HTILS_TEST_ASSERT(test_kdl_snap_eq(&names[i], &nGot[i]),
+                      "Name fixture roundtrip differed.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_writer_failures) {
+  string_builder_t *sb = sb_new(arena, 8);
+  sb_append_cstr(sb, "keep");
+  u64 start_len = sb->str->len;
+  u64 start_cap = sb->cap;
+  u8 *start_base = sb->str->base;
+  kdl_writer_t *w = kdl_writer_init(arena, sb, null);
+  kdl_value_t ok = {.type = KDL_VALUE_INT, .as.integer = 1};
+  kdl_value_t bad_type = {.type = (kdl_value_type_t)99};
+  kdl_value_t nan_v = {.type = KDL_VALUE_REAL, .as.real = NAN};
+  kdl_value_t inf_v = {.type = KDL_VALUE_REAL, .as.real = INFINITY};
+  kdl_value_t bad_big = {.type = KDL_VALUE_BIG,
+                         .as.text = {.base = (u8 *)"123", .len = 3}};
+  kdl_value_t bad_big2 = {.type = KDL_VALUE_BIG,
+                          .as.text = {.base = (u8 *)"#bogus", .len = 6}};
+  kdl_value_t bad_utf8 = {.type = KDL_VALUE_STRING,
+                          .as.text = {.base = (u8 *)"\xff", .len = 1}};
+  string bad_name = {.base = (u8 *)"\xff", .len = 1};
+  string null_name = {.base = null, .len = 1};
+
+  HTILS_TEST_ASSERT(kdl_writer_emit_node(w, HTILS_STR("valid name"), null) &&
+                        kdl_writer_emit_arg(w, &ok),
+                    "Initial valid writer calls failed.");
+  HTILS_TEST_ASSERT(!kdl_writer_emit_arg(w, &bad_type),
+                    "Unknown value type did not fail.");
+  HTILS_TEST_ASSERT(sb->str->len == start_len && sb->cap == start_cap &&
+                        sb->str->base == start_base &&
+                        memcmp(sb->str->base, "keep", 4) == 0,
+                    "Writer failure did not roll back the builder.");
+  HTILS_TEST_ASSERT(!kdl_writer_emit_node(w, HTILS_STR("more"), null) &&
+                        !kdl_writer_finish(w),
+                    "Failed writer accepted more calls.");
+
+  struct {
+    kdl_value_t *value;
+    string *name;
+  } bads[7] = {
+      {&nan_v, null},     {&inf_v, null},    {&bad_big, null},
+      {&bad_big2, null},  {&bad_utf8, null}, {null, &bad_name},
+      {null, &null_name},
+  };
+  for (u32 i = 0; i < 7u; i++) {
+    string_builder_t *bsb = sb_new(arena, 8);
+    sb_append_cstr(bsb, "keep");
+    u64 blen = bsb->str->len;
+    u8 *bbase = bsb->str->base;
+    kdl_writer_t *bw = kdl_writer_init(arena, bsb, null);
+    HTILS_TEST_ASSERT(kdl_writer_emit_node(bw, HTILS_STR("ok"), null) &&
+                          kdl_writer_emit_arg(bw, &ok),
+                      "Setup writer calls failed.");
+    b32 result;
+    if (bads[i].value != null)
+      result = kdl_writer_emit_arg(bw, bads[i].value);
+    else
+      result = kdl_writer_emit_node(bw, bads[i].name, null);
+    HTILS_TEST_ASSERT(!result, "Invalid writer value or name succeeded.");
+    HTILS_TEST_ASSERT(bsb->str->len == blen && bsb->str->base == bbase &&
+                          memcmp(bsb->str->base, "keep", 4) == 0,
+                      "Failure did not restore the original builder.");
+    HTILS_TEST_ASSERT(!kdl_writer_finish(bw),
+                      "Failed builder writer finished.");
+  }
+
+  string_builder_t *csb = sb_new(arena, 16);
+  kdl_writer_t *cw = kdl_writer_init(arena, csb, null);
+  HTILS_TEST_ASSERT(!kdl_writer_emit_arg(cw, &ok),
+                    "Argument before node succeeded.");
+  HTILS_TEST_ASSERT(!kdl_writer_finish(cw), "Failed writer finish succeeded.");
+
+  string_builder_t *dsb = sb_new(arena, 16);
+  kdl_writer_t *dw = kdl_writer_init(arena, dsb, null);
+  HTILS_TEST_ASSERT(!kdl_writer_end_children(dw),
+                    "End children at top failed to reject.");
+  HTILS_TEST_ASSERT(!kdl_writer_finish(dw),
+                    "End children failure did not poison writer.");
+
+  string_builder_t *esb = sb_new(arena, 16);
+  kdl_writer_t *ew = kdl_writer_init(arena, esb, null);
+  HTILS_TEST_ASSERT(kdl_writer_emit_node(ew, HTILS_STR("n"), null) &&
+                        kdl_writer_begin_children(ew),
+                    "Begin children setup failed.");
+  HTILS_TEST_ASSERT(!kdl_writer_emit_arg(ew, &ok) &&
+                        !kdl_writer_emit_property(ew, HTILS_STR("p"), &ok) &&
+                        !kdl_writer_finish(ew),
+                    "Arguments after children open or finish failed.");
+  HTILS_TEST_ASSERT(esb->str->len == 0, "Child failure left output behind.");
+
+  string_builder_t *fsb = sb_new(arena, 16);
+  kdl_writer_t *fw = kdl_writer_init(arena, fsb, null);
+  HTILS_TEST_ASSERT(kdl_writer_emit_node(fw, HTILS_STR("n"), null) &&
+                        kdl_writer_finish(fw),
+                    "Finish setup failed.");
+  HTILS_TEST_ASSERT(!kdl_writer_emit_node(fw, HTILS_STR("after"), null),
+                    "Emit after finish succeeded.");
+  HTILS_TEST_ASSERT(fsb->str->len == 0,
+                    "Emit after finish did not roll back output.");
+
+  return HTILS_TEST_PASS;
+}
+
+static u64 test_kdl_rng(u64 *state) {
+  u64 x = *state;
+  x ^= x << 13u;
+  x ^= x >> 7u;
+  x ^= x << 17u;
+  *state = x;
+  return x;
+}
+
+HTILS_TEST(kdl_fuzz) {
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  u64 scratch_start = arena_get_stats(scratch).used;
+  u8 buf[256];
+  u64 state = 0x9e3779b97f4a7c15ULL;
+  const cstr *seeds[] = {
+      "node 1 \"two\" p=#true {\n  child; other\n}\n",
+      "(tag)node 0x2A 1_000 1.5e-2 #\"raw\" \"\"\"\n  a\n  \"\"\"\n",
+      "// c\n/* /* n */ n */\n/- skipped { x; } n /- 9 8 p=#false\n",
+      "\"\"\"\n  a\n\n    b\n  \"\"\"\n#\"\"\"\n raw\n \"\"\"#\n",
+      "a b c\n/- {\n x\n} \n",
+  };
+  for (u32 iter = 0; iter < 700u; iter++) {
+    u64 len = 0;
+    if (iter < 5u) {
+      const cstr *seed = seeds[iter];
+      len = (u64)strlen(seed);
+      memcpy(buf, seed, len);
+    } else if (iter < 350u) {
+      len = test_kdl_rng(&state) % 160u;
+      for (u64 i = 0; i < len; i++)
+        buf[i] = (u8)(test_kdl_rng(&state) >> 24u);
+    } else {
+      const cstr *seed = seeds[iter % 5u];
+      len = (u64)strlen(seed);
+      memcpy(buf, seed, len);
+      u32 muts = 1u + (u32)(test_kdl_rng(&state) % 4u);
+      for (u32 m = 0; m < muts && len > 0; m++) {
+        u32 kind = (u32)(test_kdl_rng(&state) % 3u);
+        u64 pos = test_kdl_rng(&state) % len;
+        if (kind == 0)
+          buf[pos] = (u8)(test_kdl_rng(&state) >> 24u);
+        else if (kind == 1 && len < sizeof buf)
+          buf[pos] = (u8)("{}[]\"#\\/-;= \n"[test_kdl_rng(&state) % 13u]);
+        else if (len > 1) {
+          memmove(buf + pos, buf + pos + 1u, len - pos - 1u);
+          len--;
+        }
+      }
+    }
+    if (len > sizeof buf)
+      len = sizeof buf;
+
+    string s = {.base = buf, .len = len};
+    temp_arena_t ta = temp_arena_new(arena);
+    arena_dealloc_to(scratch, scratch_start);
+    kdl_error_t ve = {0}, pe = (kdl_error_t){0};
+    b32 v = kdl_validate(ta.arena, &s, null, &ve);
+    kdl_parser_t *p = kdl_parser_init(ta.arena, scratch, &s, null, &pe);
+    HTILS_TEST_ASSERT(p != null, "Fuzz parser init failed.");
+    kdl_event_t e;
+    b32 p_ok = true;
+    u32 events = 0;
+    for (;;) {
+      if (!kdl_parser_next(p, &e, &pe)) {
+        p_ok = false;
+        break;
+      }
+      if (e.type == KDL_EVENT_EOF)
+        break;
+      events++;
+      HTILS_TEST_ASSERT(events < 4096u, "Fuzz parser did not terminate.");
+    }
+    HTILS_TEST_ASSERT(v == p_ok, "Fuzz validator/parser disagreed.");
+    if (!v) {
+      HTILS_TEST_ASSERT(ve.message != null && pe.message != null &&
+                            strcmp(ve.message, pe.message) == 0 &&
+                            ve.offset == pe.offset && ve.line == pe.line &&
+                            ve.column == pe.column,
+                        "Fuzz error details disagreed.");
+    }
+    temp_arena_free(ta);
+  }
+  arena_free(scratch);
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(kdl_api_edges) {
+  kdl_error_t err = {(const cstr *)"stale", 9, 9, 9};
+  const string empty = {0};
+  HTILS_TEST_ASSERT(kdl_validate(arena, &empty, null, &err) &&
+                        err.message == null && err.offset == 0,
+                    "Empty document did not validate cleanly.");
+  HTILS_TEST_ASSERT(kdl_validate(arena, &empty, null, null),
+                    "Validator rejected null error pointer.");
+
+  arena_t *scratch = arena_new(KiB(256), KiB(64));
+  kdl_parser_t *p = kdl_parser_init(arena, scratch, &empty, null, null);
+  HTILS_TEST_ASSERT(p != null, "Null error parser init failed.");
+  kdl_event_t ev = {.type = (kdl_event_type_t)77};
+  HTILS_TEST_ASSERT(kdl_parser_next(p, &ev, null) && ev.type == KDL_EVENT_EOF,
+                    "Empty parser did not emit EOF.");
+  HTILS_TEST_ASSERT(kdl_parser_next(p, &ev, null) && ev.type == KDL_EVENT_EOF,
+                    "Repeated EOF did not return EOF.");
+  arena_free(scratch);
+
+  const string *bom = HTILS_STR("\xEF\xBB\xBFnode 1\n");
+  HTILS_TEST_ASSERT(kdl_validate(arena, bom, null, &err),
+                    "Leading BOM was rejected.");
+  const u8 bad_bom[] = {'n', 'o', 'd', 'e', ' ', 0xEF, 0xBB, 0xBF, '\n'};
+  string bb = {.base = (u8 *)bad_bom, .len = sizeof bad_bom};
+  HTILS_TEST_ASSERT(!kdl_validate(arena, &bb, null, &err),
+                    "Middle BOM was accepted.");
+
+  const string *bad = HTILS_STR("node \"unterminated");
+  scratch = arena_new(KiB(256), KiB(64));
+  p = kdl_parser_init(arena, scratch, bad, null, &err);
+  kdl_error_t e1 = {0};
+  HTILS_TEST_ASSERT(p != null && kdl_parser_next(p, &ev, &e1) &&
+                        ev.type == KDL_EVENT_START_NODE,
+                    "Parser did not open unterminated-string node.");
+  HTILS_TEST_ASSERT(!kdl_parser_next(p, &ev, &e1) && e1.message != null &&
+                        e1.offset == 5,
+                    "Parser did not fail on unterminated string.");
+  kdl_event_t sentinel = {.type = (kdl_event_type_t)55};
+  kdl_error_t e2 = {0};
+  HTILS_TEST_ASSERT(!kdl_parser_next(p, &sentinel, &e2) &&
+                        sentinel.type == (kdl_event_type_t)55 &&
+                        e2.message != null && e2.offset == e1.offset &&
+                        e2.line == e1.line && e2.column == e1.column,
+                    "Failed parser was not sticky.");
+  arena_free(scratch);
+
+  const string *comment_only = HTILS_STR("// only a comment");
+  HTILS_TEST_ASSERT(kdl_validate(arena, comment_only, null, &err),
+                    "Comment-only document did not validate.");
+
+  return HTILS_TEST_PASS;
+}
+
 int main(int argc, cstr **argv) {
   arena_t *arena = arena_new(MiB(1), KiB(128));
   u32 failures = 0;
@@ -3914,6 +5383,19 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(xml_parse_encoding);
   HTILS_TEST_RUN(xml_parse_doctype);
   HTILS_TEST_RUN(xml_parse_errors);
+
+  HTILS_TEST_RUN(kdl_parse_basic);
+  HTILS_TEST_RUN(kdl_parse_values);
+  HTILS_TEST_RUN(kdl_parse_strings);
+  HTILS_TEST_RUN(kdl_parse_comments_slashdash);
+  HTILS_TEST_RUN(kdl_depth_and_number_limits);
+  HTILS_TEST_RUN(kdl_validator_matches_parser);
+  HTILS_TEST_RUN(kdl_rewrite_and_dialect);
+  HTILS_TEST_RUN(kdl_writer_basic);
+  HTILS_TEST_RUN(kdl_writer_roundtrip);
+  HTILS_TEST_RUN(kdl_writer_failures);
+  HTILS_TEST_RUN(kdl_fuzz);
+  HTILS_TEST_RUN(kdl_api_edges);
 
   htils_cli_t *cli =
       cli_new(arena, argc, argv, HTILS_STR("Test cli"),

@@ -44,6 +44,9 @@ Windows support as well.
 - JSON parsing and writing: strict RFC 8259 and JSONC parsing into an
   arena-owned tagged value tree, optional exact big-number tokens, and compact
   or pretty writing with shortest round-trip reals and optional comments.
+- KDL v2 parsing, validation, and writing: a streaming pull parser, an
+  allocation-light syntax validator, and a strict KDL v2 emitter with a
+  caller-supplied source rewrite hook for dialects.
 - A platform thread layer and worker pool / task system (thread-safe builds
   only).
 - A tiny test framework with equality assertions.
@@ -119,6 +122,10 @@ documentation.
 > JSON
 
 `htils/json.h` / `htils/json.c`.
+
+> KDL
+
+`htils/kdl.h` / `htils/kdl.c`.
 
 > XML
 

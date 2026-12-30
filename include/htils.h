@@ -32,6 +32,7 @@
 #include <htils/dotenv.h>
 #include <htils/file.h>
 #include <htils/json.h>
+#include <htils/kdl.h>
 #include <htils/math.h>
 #include <htils/path.h>
 #include <htils/sort.h>
@@ -91,6 +92,10 @@
 #ifdef HTILS_USE_JSON
 #include <htils/json.h>
 #endif // !HTILS_USE_JSON
+
+#ifdef HTILS_USE_KDL
+#include <htils/kdl.h>
+#endif // !HTILS_USE_KDL
 
 #ifdef HTILS_USE_MATH
 #include <htils/math.h>

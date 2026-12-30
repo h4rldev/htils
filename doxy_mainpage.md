@@ -180,6 +180,23 @@ indentation (spaces with configurable width or tabs), LF or CRLF newlines,
 optional `": "` spacing, and an optional trailing newline. Setting `jsonc`
 emits attached comments in pretty mode as well.
 
+## KDL (\ref htils/kdl.h "htils/kdl.h")
+
+Available through `HTILS_USE_KDL` and `HTILS_USE_ALL`. \ref kdl_parser_init
+creates a streaming pull parser for strict KDL v2 with \ref kdl_parser_next
+emitting node, argument, property, and end events without building a tree.
+\ref kdl_validate runs the same grammar and rewrite hook without events, and
+\ref kdl_writer_init creates a strict KDL v2 writer into a
+\ref string_builder_t with options for indentation, mandatory name quoting,
+ASCII-only escaping, and a trailing newline. \ref kdl_parse_options_t carries
+an optional whole-source \ref kdl_rewrite_fn hook so callers can normalize
+dialects such as bare booleans before parsing or validation; strict KDL v2
+remains the only built-in grammar. Type annotations, raw and multiline
+strings, nested block comments, slashdash, and all KDL v2 number forms are
+supported, with out-of-range numbers preserved as exact tokens and a default
+nesting cap of 512. Decoded event strings come from a dedicated scratch arena
+and remain valid only until the next parser call.
+
 ## XML (\ref htils/xml.h "htils/xml.h")
 
 Available through `HTILS_USE_XML` and `HTILS_USE_ALL`. \ref xml_parse decodes a
