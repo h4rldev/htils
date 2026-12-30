@@ -35,7 +35,13 @@
 #define KDL_ASCII_STRING 0x08u
 
 /** Marks a function as always inlined. */
+#if defined(_MSC_VER)
+#define KDL_FORCE_INLINE __forceinline
+#elif defined(__GNUC__) || defined(__clang__)
 #define KDL_FORCE_INLINE inline __attribute__((always_inline))
+#else
+#define KDL_FORCE_INLINE inline
+#endif
 
 //
 //
