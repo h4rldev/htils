@@ -2,6 +2,7 @@
 
 Type-agnostic dynamic arrays backed by the arena.
 
+    #include <string.h>
     #include <htils/arena.h>
     #include <htils/assert.h>
     #include <htils/basictypes.h>
