@@ -183,6 +183,69 @@ struct json_value {
 //
 
 /**
+ * @brief The indentation unit used by pretty output.
+ */
+typedef enum json_indent_kind {
+  JSON_INDENT_SPACES, /**< Indent with spaces. */
+  JSON_INDENT_TABS,   /**< Indent with one tab per level. */
+} json_indent_kind_t;
+
+//
+//
+//
+
+/**
+ * @brief The line ending used by pretty output.
+ */
+typedef enum json_newline_kind {
+  JSON_NEWLINE_LF,   /**< Emit `\n`. */
+  JSON_NEWLINE_CRLF, /**< Emit `\r\n`. */
+} json_newline_kind_t;
+
+//
+//
+//
+
+/**
+ * @brief The spacing after a key's colon in pretty output.
+ */
+typedef enum json_colon_style {
+  JSON_COLON_SPACE, /**< Emit `": "` after a key. */
+  JSON_COLON_TIGHT, /**< Emit `":"` with no space after a key. */
+} json_colon_style_t;
+
+//
+//
+//
+
+/**
+ * @brief Formatting options for \ref json_write_opts().
+ *
+ * @details A zero-initialized struct writes compact strict JSON, the same as
+ * \ref json_write(). Set @c pretty to enable newlines and indentation, and
+ * @c jsonc to emit attached comments. When @c pretty is true, the zero values
+ * of the other fields select two-space indentation, LF line endings, `": "`
+ * key/value spacing, and no trailing newline.
+ *
+ * @note @c indent_kind, @c indent_width, @c newline, and @c colon_style are
+ * ignored while @c pretty is false, except that @c newline selects the line
+ * ending for @c trailing_newline.
+ */
+typedef struct json_write_options {
+  b32 pretty; /**< Enable newlines and indentation; false writes compact. */
+  b32 jsonc;  /**< Emit attached JSONC comments. */
+  json_indent_kind_t indent_kind; /**< Indentation unit per level. */
+  u32 indent_width; /**< Spaces per level, or `0` for two; ignored for tabs. */
+  json_newline_kind_t newline;    /**< Line ending for pretty output. */
+  json_colon_style_t colon_style; /**< Spacing after a key's colon. */
+  b32 trailing_newline; /**< Append one newline after the root value. */
+} json_write_options_t;
+
+//
+//
+//
+
+/**
  * @brief Details for a failed \ref json_parse().
  *
  * @details The message points at static ASCII text and never allocates.
@@ -378,7 +441,7 @@ json_value_t *json_parse_jsonc_big(arena_t *arena, const string *src,
  * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
  * or an invalid big-number token.
  *
- * @see \ref json_parse(), \ref json_write_jsonc().
+ * @see \ref json_parse(), \ref json_write_jsonc(), \ref json_write_opts().
  */
 b32 json_write(string_builder_t *builder, const json_value_t *value);
 
@@ -413,9 +476,49 @@ b32 json_write(string_builder_t *builder, const json_value_t *value);
  * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
  * an invalid big-number token, or an invalid comment body.
  *
- * @see \ref json_write(), \ref json_parse_jsonc().
+ * @see \ref json_write(), \ref json_parse_jsonc(), \ref json_write_opts().
  */
 b32 json_write_jsonc(string_builder_t *builder, const json_value_t *value);
+
+//
+//
+//
+
+/**
+ * @brief Writes a value tree with explicit formatting options.
+ *
+ * @details Appends the value to @c builder using @c options. A `null`
+ * @c options, or a zero-initialized struct, writes compact strict JSON
+ * exactly as \ref json_write() does. With @c pretty set, containers with
+ * entries put each entry on its own indented line, close delimiters return to
+ * their container's indentation, and empty containers stay inline. With
+ * @c jsonc set, attached comments are emitted as in \ref json_write_jsonc().
+ * In pretty mode, line comments use the configured newline sequence and
+ * entries continue on the next line at the current indentation.
+ *
+ * Non-finite reals, invalid big-number tokens, invalid UTF-8, and invalid
+ * comment bodies fail the write, and the builder is restored to its exact
+ * state before the call.
+ *
+ * @note Default compact writes keep the fast path of \ref json_write(); the
+ * formatting checks are skipped when @c pretty is false.
+ *
+ * @pre
+ * - @c builder must be valid and cannot be `null`.
+ * - @c value must be valid and cannot be `null`.
+ * - @c options may be `null` for compact strict JSON.
+ *
+ * @param builder The builder to append to.
+ * @param value The root value to write.
+ * @param options Formatting options, or `null` for compact defaults.
+ *
+ * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
+ * an invalid big-number token, or an invalid comment body.
+ *
+ * @see \ref json_write(), \ref json_write_jsonc().
+ */
+b32 json_write_opts(string_builder_t *builder, const json_value_t *value,
+                    const json_write_options_t *options);
 
 //
 //

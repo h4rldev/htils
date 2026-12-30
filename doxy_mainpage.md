@@ -174,6 +174,11 @@ compact JSON to a \ref string_builder_t with \ref json_write.
 \ref json_parse_jsonc additionally accepts line and block comments and
 single-quoted strings, attaches comments to values, and \ref json_write_jsonc
 emits those comments back. Strict parsing and \ref json_write are unchanged.
+\ref json_write_opts takes a nullable \ref json_write_options_t argument: `null` or
+zero-initialized options keep compact output, and setting `pretty` enables
+indentation (spaces with configurable width or tabs), LF or CRLF newlines,
+optional `": "` spacing, and an optional trailing newline. Setting `jsonc`
+emits attached comments in pretty mode as well.
 
 ## XML (\ref htils/xml.h "htils/xml.h")
 

@@ -43,7 +43,7 @@ Windows support as well.
   expansion, and quoting rules.
 - JSON parsing and writing: strict RFC 8259 and JSONC parsing into an
   arena-owned tagged value tree, optional exact big-number tokens, and compact
-  writing with shortest round-trip reals and optional comments.
+  or pretty writing with shortest round-trip reals and optional comments.
 - A platform thread layer and worker pool / task system (thread-safe builds
   only).
 - A tiny test framework with equality assertions.

@@ -37,6 +37,10 @@ JSON parsing and writing over arena-owned values.
 
   A JSON value with a tagged union payload.
 
+- struct json_write_options
+
+  Formatting options for json_write_opts().
+
 - struct json_error
 
   Details for a failed json_parse().
@@ -75,6 +79,22 @@ JSON parsing and writing over arena-owned values.
 
   Comments attached to a json_value_t.
 
+- typedef enum json_indent_kind json_indent_kind_t
+
+  The indentation unit used by pretty output.
+
+- typedef enum json_newline_kind json_newline_kind_t
+
+  The line ending used by pretty output.
+
+- typedef enum json_colon_style json_colon_style_t
+
+  The spacing after a key's colon in pretty output.
+
+- typedef struct json_write_options json_write_options_t
+
+  Formatting options for json_write_opts().
+
 - typedef struct json_error json_error_t
 
   Details for a failed json_parse().
@@ -88,6 +108,18 @@ JSON parsing and writing over arena-owned values.
 - enum json_comment_kind { JSON_COMMENT_LINE , JSON_COMMENT_BLOCK }
 
   The syntax of a parsed JSONC comment.
+
+- enum json_indent_kind { JSON_INDENT_SPACES , JSON_INDENT_TABS }
+
+  The indentation unit used by pretty output.
+
+- enum json_newline_kind { JSON_NEWLINE_LF , JSON_NEWLINE_CRLF }
+
+  The line ending used by pretty output.
+
+- enum json_colon_style { JSON_COLON_SPACE , JSON_COLON_TIGHT }
+
+  The spacing after a key's colon in pretty output.
 
 ## Functions
 
@@ -115,6 +147,10 @@ JSON parsing and writing over arena-owned values.
 
   Writes a value tree as compact JSONC text with comments.
 
+- b32 json_write_opts (string_builder_t \*builder, const json_value_t \*value, const json_write_options_t \*options)
+
+  Writes a value tree with explicit formatting options.
+
 - const json_value_t \* json_object_get (const json_value_t \*object, const string \*key)
 
   Looks up an object entry by key.
@@ -139,6 +175,12 @@ Elements are stored as pointers in input order, and the array is allocated in th
 
 > [!NOTE]
 > An empty array has a `null` `items` and a `len` of `0`.
+
+### json_colon_style_t
+
+`typedef enum json_colon_style json_colon_style_t`
+
+The spacing after a key's colon in pretty output.
 
 ### json_comment_kind_t
 
@@ -179,6 +221,18 @@ Details for a failed json_parse().
 
 The message points at static ASCII text and never allocates. `offset`, `line`, and `column` locate the failing byte in the input; `line` and `column` are 1-based and `column` counts bytes since the last newline. On success `message` is `null` and the numeric fields are `0`.
 
+### json_indent_kind_t
+
+`typedef enum json_indent_kind json_indent_kind_t`
+
+The indentation unit used by pretty output.
+
+### json_newline_kind_t
+
+`typedef enum json_newline_kind json_newline_kind_t`
+
+The line ending used by pretty output.
+
 ### json_object_entry_t
 
 `typedef struct json_object_entry json_object_entry_t`
@@ -204,7 +258,31 @@ The kind of a json_value_t.
 
 `typedef struct json_value json_value_t`
 
+### json_write_options_t
+
+`typedef struct json_write_options json_write_options_t`
+
+Formatting options for json_write_opts().
+
+A zero-initialized struct writes compact strict JSON, the same as json_write(). Set `pretty` to enable newlines and indentation, and `jsonc` to emit attached comments. When `pretty` is true, the zero values of the other fields select two-space indentation, LF line endings, `": "` key/value spacing, and no trailing newline.
+
+> [!NOTE]
+> `indent_kind`, `indent_width`, `newline`, and `colon_style` are ignored while `pretty` is false, except that `newline` selects the line ending for `trailing_newline`.
+
 ## Enumeration Type Documentation
+
+### json_colon_style
+
+`enum json_colon_style`
+
+The spacing after a key's colon in pretty output.
+
+**Enumerator**
+
+| Enumerator | Description |
+|------------|-------------|
+| JSON_COLON_SPACE | Emit `": "` after a key.              |
+| JSON_COLON_TIGHT | Emit `":"` with no space after a key. |
 
 ### json_comment_kind
 
@@ -218,6 +296,32 @@ The syntax of a parsed JSONC comment.
 |------------|-------------|
 | JSON_COMMENT_LINE  | Line comment.  |
 | JSON_COMMENT_BLOCK | Block comment. |
+
+### json_indent_kind
+
+`enum json_indent_kind`
+
+The indentation unit used by pretty output.
+
+**Enumerator**
+
+| Enumerator | Description |
+|------------|-------------|
+| JSON_INDENT_SPACES | Indent with spaces.            |
+| JSON_INDENT_TABS   | Indent with one tab per level. |
+
+### json_newline_kind
+
+`enum json_newline_kind`
+
+The line ending used by pretty output.
+
+**Enumerator**
+
+| Enumerator | Description |
+|------------|-------------|
+| JSON_NEWLINE_LF   | Emit `\n`.   |
+| JSON_NEWLINE_CRLF | Emit `\r\n`. |
 
 ### json_type
 
@@ -475,7 +579,7 @@ On failure the builder is restored to its exact state before the call, so no par
 
 **See also**
 
-json_parse(), json_write_jsonc().
+json_parse(), json_write_jsonc(), json_write_opts().
 
 ### json_write_jsonc()
 
@@ -509,5 +613,42 @@ On failure the builder is restored to its exact state before the call, so no par
 
 **See also**
 
-json_write(), json_parse_jsonc().
+json_write(), json_parse_jsonc(), json_write_opts().
+
+### json_write_opts()
+
+`b32 json_write_opts (string_builder_t * builder, const json_value_t * value, const json_write_options_t * options)`
+
+Writes a value tree with explicit formatting options.
+
+Appends the value to `builder` using `options`. A `null` `options`, or a zero-initialized struct, writes compact strict JSON exactly as json_write() does. With `pretty` set, containers with entries put each entry on its own indented line, close delimiters return to their container's indentation, and empty containers stay inline. With `jsonc` set, attached comments are emitted as in json_write_jsonc(). In pretty mode, line comments use the configured newline sequence and entries continue on the next line at the current indentation.
+
+Non-finite reals, invalid big-number tokens, invalid UTF-8, and invalid comment bodies fail the write, and the builder is restored to its exact state before the call.
+
+> [!NOTE]
+> Default compact writes keep the fast path of json_write(); the formatting checks are skipped when `pretty` is false.
+
+**Precondition**
+
+- `builder` must be valid and cannot be `null`.
+
+- `value` must be valid and cannot be `null`.
+
+- `options` may be `null` for compact strict JSON.
+
+**Parameters**
+
+| Parameter | Description |
+|-----------|-------------|
+| builder | The builder to append to.                           |
+| value   | The root value to write.                            |
+| options | Formatting options, or `null` for compact defaults. |
+
+**Returns**
+
+`true` on success, or `false` on invalid UTF-8, a non-finite real, an invalid big-number token, or an invalid comment body.
+
+**See also**
+
+json_write(), json_write_jsonc().
 

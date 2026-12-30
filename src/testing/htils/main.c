@@ -2907,6 +2907,70 @@ HTILS_TEST(json_write_failures) {
   return HTILS_TEST_PASS;
 }
 
+static b32 test_json_written_opts(arena_t *arena, const json_value_t *value,
+                                  const json_write_options_t *options,
+                                  const cstr *expected) {
+  string_builder_t *sb = sb_new(arena, 32);
+  if (!json_write_opts(sb, value, options))
+    return false;
+  return strcmp(string_to_cstr(sb->str), expected) == 0;
+}
+
+HTILS_TEST(json_write_pretty) {
+  json_error_t err = {0};
+  json_value_t *value = test_json_parse(
+      arena, "{\"a\":[1,2,{\"b\":true}],\"e\":{},\"f\":[]}", &err);
+  HTILS_TEST_ASSERT(value != null, "Pretty write sample did not parse.");
+
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, null,
+                             "{\"a\":[1,2,{\"b\":true}],\"e\":{},\"f\":[]}"),
+      "Null options did not write compact JSON.");
+  json_write_options_t compact = {0};
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, &compact,
+                             "{\"a\":[1,2,{\"b\":true}],\"e\":{},\"f\":[]}"),
+      "Zero options did not write compact JSON.");
+
+  json_write_options_t pretty = {.pretty = true};
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, &pretty,
+                             "{\n  \"a\": [\n    1,\n    2,\n    {\n"
+                             "      \"b\": true\n    }\n  ],\n  \"e\": {},\n"
+                             "  \"f\": []\n}"),
+      "Default pretty output did not match two-space indentation.");
+
+  value = test_json_parse(arena, "{\"a\":[1]}", &err);
+  HTILS_TEST_ASSERT(value != null, "Pretty write sample 2 did not parse.");
+  json_write_options_t four = {.pretty = true, .indent_width = 4};
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, &four,
+                             "{\n    \"a\": [\n        1\n    ]\n}"),
+      "Four-space pretty output did not match.");
+
+  json_write_options_t tabs = {.pretty = true, .indent_kind = JSON_INDENT_TABS};
+  HTILS_TEST_ASSERT(test_json_written_opts(arena, value, &tabs,
+                                           "{\n\t\"a\": [\n\t\t1\n\t]\n}"),
+                    "Tab pretty output did not match.");
+
+  value = test_json_parse(arena, "{\"a\":1}", &err);
+  HTILS_TEST_ASSERT(value != null, "Pretty write sample 3 did not parse.");
+  json_write_options_t crlf = {.pretty = true,
+                               .newline = JSON_NEWLINE_CRLF,
+                               .colon_style = JSON_COLON_TIGHT,
+                               .trailing_newline = true};
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, &crlf, "{\r\n  \"a\":1\r\n}\r\n"),
+      "CRLF tight pretty output did not match.");
+
+  json_write_options_t final_lf = {.trailing_newline = true};
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(arena, value, &final_lf, "{\"a\":1}\n"),
+      "Compact trailing newline did not match.");
+
+  return HTILS_TEST_PASS;
+}
+
 static json_value_t *test_json_parse_jsonc(arena_t *arena, const cstr *text,
                                            json_error_t *err) {
   string input = {.base = (u8 *)text, .len = (u64)strlen(text)};
@@ -3156,6 +3220,38 @@ HTILS_TEST(jsonc_write) {
                         sb->cap == old_cap &&
                         strcmp(string_to_cstr(sb->str), "PRE") == 0,
                     "Failed JSONC write did not restore the builder.");
+
+  return HTILS_TEST_PASS;
+}
+
+HTILS_TEST(jsonc_write_pretty) {
+  json_error_t err = {0};
+  const cstr input[] =
+      "// lead\n{'a': 'it\\'s \"ok\"' /* tail */, \"b\": /* mid */ [1, 2]"
+      " /* inner */}";
+  json_value_t *value = test_json_parse_jsonc(arena, input, &err);
+  HTILS_TEST_ASSERT(value != null, "Pretty JSONC write sample did not parse.");
+  json_write_options_t opts = {.pretty = true, .jsonc = true};
+  HTILS_TEST_ASSERT(test_json_written_opts(
+                        arena, value, &opts,
+                        "// lead\n{\n  \"a\": \"it's \\\"ok\\\"\",/* tail */\n"
+                        "  \"b\": /* mid */[\n    1,\n    2\n  ]\n"
+                        "  /* inner */\n}"),
+                    "Pretty JSONC writer output was wrong.");
+
+  value = test_json_parse_jsonc(
+      arena,
+      "// lead\n{\n // note a\n 'a': 1, \"b\": [1, /* mid */ 2],"
+      " 'c': { /* empty */ }\n} // end\n",
+      &err);
+  HTILS_TEST_ASSERT(value != null, "Pretty JSONC sample 2 did not parse.");
+  HTILS_TEST_ASSERT(
+      test_json_written_opts(
+          arena, value, &opts,
+          "// lead\n{\n  \"a\": // note a\n  1,\n  \"b\": [\n    1,\n"
+          "    /* mid */2\n  ],\n  \"c\": {\n    /* empty */\n  }\n"
+          "}// end\n"),
+      "Pretty JSONC comment placement was wrong.");
 
   return HTILS_TEST_PASS;
 }
@@ -3806,8 +3902,10 @@ int main(int argc, cstr **argv) {
   HTILS_TEST_RUN(json_parse_errors);
   HTILS_TEST_RUN(json_write_basic);
   HTILS_TEST_RUN(json_write_failures);
+  HTILS_TEST_RUN(json_write_pretty);
   HTILS_TEST_RUN(jsonc_parse);
   HTILS_TEST_RUN(jsonc_write);
+  HTILS_TEST_RUN(jsonc_write_pretty);
   HTILS_TEST_RUN(json_big_numbers);
 
   HTILS_TEST_RUN(xml_parse_basic);

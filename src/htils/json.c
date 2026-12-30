@@ -6,6 +6,11 @@
 
 #if defined(_MSC_VER)
 #include <intrin.h>
+#define JSON_FORCE_INLINE __forceinline
+#elif defined(__GNUC__) || defined(__clang__)
+#define JSON_FORCE_INLINE inline __attribute__((always_inline))
+#else
+#define JSON_FORCE_INLINE inline
 #endif
 
 #include <htils/assert.h>
@@ -92,12 +97,18 @@ typedef struct json_parser {
  * on commit, so a failed write leaves it untouched.
  */
 typedef struct json_writer {
-  arena_t *arena; /**< Arena used for buffer growth. */
-  u8 *base;       /**< Current output buffer. */
-  u8 *cursor;     /**< Next output byte. */
-  u8 *end;        /**< One past the last capacity byte. */
-  b32 failed;     /**< Set when the output size overflows. */
-  b32 jsonc;      /**< Emit attached JSONC comments. */
+  arena_t *arena;       /**< Arena used for buffer growth. */
+  u8 *base;             /**< Current output buffer. */
+  u8 *cursor;           /**< Next output byte. */
+  u8 *end;              /**< One past the last capacity byte. */
+  b32 failed;           /**< Set when the output size overflows. */
+  b32 jsonc;            /**< Emit attached JSONC comments. */
+  b32 pretty;           /**< Emit newlines and indentation. */
+  b32 trailing_newline; /**< Append one newline after the root value. */
+  u32 indent_width;     /**< Spaces per indent level, or `0` for two. */
+  json_indent_kind_t indent_kind; /**< Indentation unit per level. */
+  json_newline_kind_t newline;    /**< Line ending for pretty output. */
+  json_colon_style_t colon_style; /**< Spacing after a key's colon. */
 } json_writer_t;
 
 //
@@ -125,6 +136,19 @@ typedef struct json_write_frame {
   const json_value_t *container; /**< The array or object being written. */
   u64 index;                     /**< The next child index to write. */
 } json_write_frame_t;
+
+//
+//
+//
+
+/**
+ * @brief One pretty-writer container frame on the explicit stack.
+ */
+typedef struct json_write_frame_pretty {
+  const json_value_t *container; /**< The array or object being written. */
+  u64 index;                     /**< The next child index to write. */
+  b32 comma_emitted; /**< Comma for the current child was emitted early. */
+} json_write_frame_pretty_t;
 
 //
 //
@@ -2467,6 +2491,126 @@ static inline void json_emit_byte(json_writer_t *w, u8 byte) {
 //
 
 /**
+ * @brief Checks whether the writer is at the start of a line.
+ *
+ * @details A buffer with no bytes written or whose last byte is a newline is
+ * at the start of a line. Only used by pretty output.
+ *
+ * @pre @c w must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ *
+ * @return `true` when no non-newline byte follows the last newline.
+ */
+static inline b32 json_at_line_start(const json_writer_t *w) {
+  return w->cursor == w->base || w->cursor[-1] == '\n';
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends the configured newline sequence to a writer.
+ *
+ * @pre @c w must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ */
+static void json_emit_newline(json_writer_t *w) {
+  if (w->newline == JSON_NEWLINE_CRLF)
+    json_emit_byte(w, '\r');
+  json_emit_byte(w, '\n');
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends indentation for one nesting level to a writer.
+ *
+ * @details Emits one tab per level, or the configured number of spaces per
+ * level with `0` selecting two spaces.
+ *
+ * @pre @c w must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param level The zero-based nesting level to indent.
+ */
+static void json_emit_indent(json_writer_t *w, u64 level) {
+  if (level == 0 || w->failed)
+    return;
+
+  if (w->indent_kind == JSON_INDENT_TABS) {
+    for (u64 i = 0; i < level && !w->failed; i++)
+      json_emit_byte(w, '\t');
+    return;
+  }
+
+  u64 width = w->indent_width ? w->indent_width : 2u;
+  if (level > UINT64_MAX / width) {
+    w->failed = true;
+    return;
+  }
+
+  u64 spaces = level * width;
+  static const cstr chunk[] = "                                ";
+  while (spaces >= 32u) {
+    json_emit(w, (const u8 *)chunk, 32u);
+    spaces -= 32u;
+    if (w->failed)
+      return;
+  }
+
+  if (spaces > 0)
+    json_emit(w, (const u8 *)chunk, spaces);
+}
+
+//
+//
+//
+
+/**
+ * @brief Starts a new line at the requested indentation level.
+ *
+ * @details Emits a newline unless the writer is already at the start of a
+ * line, then emits indentation for @c level. Used before container entries,
+ * close delimiters, and inner comments.
+ *
+ * @pre @c w must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param level The zero-based nesting level to indent.
+ */
+static void json_emit_break_indent(json_writer_t *w, u64 level) {
+  if (!json_at_line_start(w))
+    json_emit_newline(w);
+  json_emit_indent(w, level);
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends a colon and the configured pretty spacing to a writer.
+ *
+ * @pre @c w must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ */
+static inline void json_emit_colon(json_writer_t *w) {
+  json_emit_byte(w, ':');
+  if (w->pretty && w->colon_style == JSON_COLON_SPACE)
+    json_emit_byte(w, ' ');
+}
+
+//
+//
+//
+
+/**
  * @brief Appends a string containing escapes, quotes, or non-ASCII bytes.
  *
  * @details Emits the minimal RFC 8259 escapes and copies valid UTF-8 through
@@ -2846,7 +2990,7 @@ static void json_emit_integer(json_writer_t *w, u64 magnitude, b32 negative) {
  *
  * @return The normalized mantissa and exponent.
  */
-static json_diy_fp_t json_diy_fp_from_double(f64 value) {
+static JSON_FORCE_INLINE json_diy_fp_t json_diy_fp_from_double(f64 value) {
   union {
     f64 d;
     u64 u;
@@ -2939,8 +3083,9 @@ static json_diy_fp_t json_diy_fp_normalize(json_diy_fp_t value) {
  * @param minus Receives the lower boundary.
  * @param plus Receives the upper boundary.
  */
-static void json_diy_fp_boundaries(json_diy_fp_t value, json_diy_fp_t *minus,
-                                   json_diy_fp_t *plus) {
+static JSON_FORCE_INLINE void json_diy_fp_boundaries(json_diy_fp_t value,
+                                                     json_diy_fp_t *minus,
+                                                     json_diy_fp_t *plus) {
   json_diy_fp_t pl =
       json_diy_fp_normalize((json_diy_fp_t){(value.f << 1) + 1, value.e - 1});
   json_diy_fp_t mi = value.f == (UINT64_C(1) << 52)
@@ -2971,7 +3116,8 @@ static void json_diy_fp_boundaries(json_diy_fp_t value, json_diy_fp_t *minus,
  *
  * @return The cached power of ten.
  */
-static json_diy_fp_t json_get_cached_power(i32 e, i32 *decimal_exponent) {
+static JSON_FORCE_INLINE json_diy_fp_t
+json_get_cached_power(i32 e, i32 *decimal_exponent) {
   f64 dk = (-61 - e) * 0.30102999566398114 + 347.0;
   i32 k = (i32)dk;
   if (dk - k > 0.0)
@@ -2998,8 +3144,9 @@ static json_diy_fp_t json_get_cached_power(i32 e, i32 *decimal_exponent) {
  * @param ten_kappa The place value of the last digit.
  * @param wp_w The upper boundary offset.
  */
-static void json_grisu_round(cstr *buffer, i32 len, u64 delta, u64 rest,
-                             u64 ten_kappa, u64 wp_w) {
+static JSON_FORCE_INLINE void json_grisu_round(cstr *buffer, i32 len, u64 delta,
+                                               u64 rest, u64 ten_kappa,
+                                               u64 wp_w) {
   while (rest < wp_w && delta - rest >= ten_kappa &&
          (rest + ten_kappa < wp_w || wp_w - rest > rest + ten_kappa - wp_w)) {
     buffer[len - 1]--;
@@ -3067,8 +3214,10 @@ static u32 json_count_digits(u32 n) {
  * @param length Receives the digit count.
  * @param decimal_exponent Receives the decimal exponent offset.
  */
-static void json_digit_gen(json_diy_fp_t W, json_diy_fp_t Mp, u64 delta,
-                           cstr *buffer, i32 *length, i32 *decimal_exponent) {
+static JSON_FORCE_INLINE void json_digit_gen(json_diy_fp_t W, json_diy_fp_t Mp,
+                                             u64 delta, cstr *buffer,
+                                             i32 *length,
+                                             i32 *decimal_exponent) {
   static const u32 pow10u[10] = {
       1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
   };
@@ -3183,8 +3332,8 @@ static void json_digit_gen(json_diy_fp_t W, json_diy_fp_t Mp, u64 delta,
  * @param length Receives the digit count.
  * @param decimal_exponent Receives the decimal exponent offset.
  */
-static void json_grisu2(f64 value, cstr *buffer, i32 *length,
-                        i32 *decimal_exponent) {
+static JSON_FORCE_INLINE void json_grisu2(f64 value, cstr *buffer, i32 *length,
+                                          i32 *decimal_exponent) {
   json_diy_fp_t v = json_diy_fp_from_double(value);
   json_diy_fp_t wm, wp;
   json_diy_fp_boundaries(v, &wm, &wp);
@@ -3210,7 +3359,7 @@ static void json_grisu2(f64 value, cstr *buffer, i32 *length,
  * @param exponent The exponent to write.
  * @param buffer Receives the digits.
  */
-static void json_write_exponent(i32 exponent, cstr *buffer) {
+static JSON_FORCE_INLINE void json_write_exponent(i32 exponent, cstr *buffer) {
   if (exponent < 0) {
     *buffer++ = '-';
     exponent = -exponent;
@@ -3245,7 +3394,8 @@ static void json_write_exponent(i32 exponent, cstr *buffer) {
  * @param length The number of digits.
  * @param exponent The decimal exponent offset.
  */
-static void json_prettify(cstr *buffer, i32 length, i32 exponent) {
+static JSON_FORCE_INLINE void json_prettify(cstr *buffer, i32 length,
+                                            i32 exponent) {
   i32 kk = length + exponent;
   if (length <= kk && kk <= 21) {
     for (i32 i = length; i < kk; i++)
@@ -3296,7 +3446,7 @@ static void json_prettify(cstr *buffer, i32 length, i32 exponent) {
  *
  * @return The number of bytes written, excluding the terminator.
  */
-static u64 json_format_real(f64 value, cstr *buffer) {
+static JSON_FORCE_INLINE u64 json_format_real(f64 value, cstr *buffer) {
   if (value == 0.0) {
     buffer[0] = '0';
     buffer[1] = '\0';
@@ -3331,7 +3481,7 @@ static u64 json_format_real(f64 value, cstr *buffer) {
  *
  * @return `true` on success, or `false` on a non-finite value.
  */
-static b32 json_emit_real(json_writer_t *w, f64 value) {
+static JSON_FORCE_INLINE b32 json_emit_real(json_writer_t *w, f64 value) {
   if (!(value == value && value <= DBL_MAX && value >= -DBL_MAX))
     return false;
 
@@ -3420,6 +3570,80 @@ static b32 json_emit_comments(json_writer_t *w,
 //
 
 /**
+ * @brief Appends one JSONC comment to a pretty writer.
+ *
+ * @details Matches \ref json_emit_comment(), but ends line comments with the
+ * configured newline sequence.
+ *
+ * @pre @c w and @c comment must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param comment The comment to emit.
+ *
+ * @return `true` on success, or `false` on an invalid comment body.
+ */
+static b32 json_emit_comment_pretty(json_writer_t *w,
+                                    const json_comment_t *comment) {
+  if (comment->kind == JSON_COMMENT_LINE) {
+    for (u64 i = 0; i < comment->text.len; i++) {
+      u8 c = comment->text.base[i];
+      if (c == '\n' || c == '\r')
+        return false;
+    }
+
+    json_emit(w, (const u8 *)"//", 2u);
+    json_emit(w, comment->text.base, comment->text.len);
+    json_emit_newline(w);
+    return !w->failed;
+  }
+
+  if (comment->kind == JSON_COMMENT_BLOCK) {
+    for (u64 i = 0; i + 1u < comment->text.len; i++)
+      if (comment->text.base[i] == '*' && comment->text.base[i + 1u] == '/')
+        return false;
+
+    json_emit(w, (const u8 *)"/*", 2u);
+    json_emit(w, comment->text.base, comment->text.len);
+    json_emit(w, (const u8 *)"*/", 2u);
+    return !w->failed;
+  }
+
+  return false;
+}
+
+//
+//
+//
+
+/**
+ * @brief Appends a list of JSONC comments to a pretty writer.
+ *
+ * @pre @c w and @c list must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param list The comments to emit.
+ *
+ * @return `true` on success, or `false` on an invalid comment body.
+ */
+static b32 json_emit_comments_pretty(json_writer_t *w,
+                                     const json_comment_list_t *list) {
+  if (list->len == 0)
+    return true;
+  if (list->items == null)
+    return false;
+
+  for (u64 i = 0; i < list->len; i++)
+    if (!json_emit_comment_pretty(w, &list->items[i]))
+      return false;
+
+  return true;
+}
+
+//
+//
+//
+
+/**
  * @brief Checks whether a string is a valid JSON number token.
  *
  * @details Accepts the RFC 8259 number grammar exactly; no conversion or
@@ -3431,7 +3655,7 @@ static b32 json_emit_comments(json_writer_t *w,
  *
  * @return `true` when @c token is a non-empty valid JSON number.
  */
-static b32 json_number_valid(const string *token) {
+static JSON_FORCE_INLINE b32 json_number_valid(const string *token) {
   if (token->base == null || token->len == 0)
     return false;
 
@@ -3475,6 +3699,41 @@ static b32 json_number_valid(const string *token) {
   }
 
   return i == token->len;
+}
+
+//
+//
+//
+
+/**
+ * @brief Emits a pretty JSONC comma before a value's trailing comments.
+ *
+ * @details Moves the comma between siblings ahead of the current value's
+ * trailing comments so a trailing line comment does not push the comma to the
+ * start of the next line. The frame records the early comma so the unwind step
+ * skips it.
+ *
+ * @pre @c w must be valid and cannot be `null`; @c stack must be valid and
+ * cannot be `null` when @c depth is greater than zero.
+ *
+ * @param w The writer state.
+ * @param stack The active container stack.
+ * @param depth The number of active container frames.
+ */
+static inline void json_emit_early_comma(json_writer_t *w,
+                                         json_write_frame_pretty_t *stack,
+                                         u64 depth) {
+  if (!w->pretty || !w->jsonc || depth == 0)
+    return;
+
+  json_write_frame_pretty_t *frame = &stack[depth - 1u];
+  const json_value_t *container = frame->container;
+  u64 len = container->type == JSON_ARRAY ? container->as.array.len
+                                          : container->as.object.len;
+  if (frame->index + 1u < len) {
+    json_emit_byte(w, ',');
+    frame->comma_emitted = true;
+  }
 }
 
 //
@@ -3664,6 +3923,228 @@ static b32 json_write_value(json_writer_t *w, const json_value_t *value) {
 //
 
 /**
+ * @brief Writes one pretty value tree with an explicit container stack.
+ *
+ * @pre @c w and @c value must be valid and cannot be `null`.
+ *
+ * @param w The writer state.
+ * @param value The value to write.
+ *
+ * @return `true` on success, or `false` on invalid UTF-8, a non-finite real,
+ * an invalid big-number token, or an unknown type tag.
+ */
+static b32 json_write_value_pretty(json_writer_t *w,
+                                   const json_value_t *value) {
+  json_write_frame_pretty_t local[64];
+  json_write_frame_pretty_t *stack = local;
+  u64 stack_cap = sizeof local / sizeof local[0];
+  u64 depth = 0;
+
+  for (;;) {
+    if (w->jsonc && value->comments != null) {
+      if (!json_emit_comments_pretty(w, &value->comments->leading))
+        return false;
+    }
+
+    if (w->pretty && json_at_line_start(w))
+      json_emit_indent(w, depth);
+
+    switch (value->type) {
+    case JSON_NULL:
+      json_emit(w, (const u8 *)"null", 4u);
+      break;
+
+    case JSON_BOOL:
+      if (value->as.boolean)
+        json_emit(w, (const u8 *)"true", 4u);
+      else
+        json_emit(w, (const u8 *)"false", 5u);
+      break;
+
+    case JSON_INT: {
+      i64 integer = value->as.integer;
+      if (integer < 0)
+        json_emit_integer(w, (u64)(-(integer + 1)) + 1u, true);
+      else
+        json_emit_integer(w, (u64)integer, false);
+      break;
+    }
+
+    case JSON_UINT:
+      json_emit_integer(w, value->as.uinteger, false);
+      break;
+
+    case JSON_REAL:
+      if (!json_emit_real(w, value->as.real))
+        return false;
+      break;
+
+    case JSON_BIG:
+      if (!json_number_valid(&value->as.big))
+        return false;
+
+      json_emit(w, value->as.big.base, value->as.big.len);
+      break;
+
+    case JSON_STRING:
+      if (!json_emit_string(w, &value->as.string))
+        return false;
+      break;
+
+    case JSON_ARRAY:
+      json_emit_byte(w, '[');
+      if (value->as.array.len > 0) {
+        if (w->pretty)
+          json_emit_break_indent(w, depth + 1u);
+
+        if (depth == stack_cap) {
+          u64 next_cap = stack_cap * 2u;
+          json_write_frame_pretty_t *next =
+              arena_alloc(w->arena, json_write_frame_pretty_t, next_cap);
+
+          memcpy(next, stack, depth * sizeof(json_write_frame_pretty_t));
+          stack = next;
+          stack_cap = next_cap;
+        }
+
+        stack[depth++] = (json_write_frame_pretty_t){value, 0, false};
+        value = value->as.array.items[0];
+        continue;
+      }
+
+      if (w->jsonc && value->comments != null) {
+        if (w->pretty && value->comments->inner.len > 0)
+          json_emit_break_indent(w, depth + 1u);
+        if (!json_emit_comments_pretty(w, &value->comments->inner))
+          return false;
+        if (w->pretty && value->comments->inner.len > 0)
+          json_emit_break_indent(w, depth);
+      }
+
+      json_emit_byte(w, ']');
+      break;
+
+    case JSON_OBJECT:
+      json_emit_byte(w, '{');
+      if (value->as.object.len > 0) {
+        if (w->pretty)
+          json_emit_break_indent(w, depth + 1u);
+
+        if (depth == stack_cap) {
+          u64 next_cap = stack_cap * 2u;
+          json_write_frame_pretty_t *next =
+              arena_alloc(w->arena, json_write_frame_pretty_t, next_cap);
+          memcpy(next, stack, depth * sizeof(json_write_frame_pretty_t));
+          stack = next;
+          stack_cap = next_cap;
+        }
+
+        stack[depth++] = (json_write_frame_pretty_t){value, 0, false};
+        if (!json_emit_string(w, &value->as.object.entries[0].key))
+          return false;
+
+        json_emit_colon(w);
+        value = value->as.object.entries[0].value;
+        continue;
+      }
+
+      if (w->jsonc && value->comments != null) {
+        if (w->pretty && value->comments->inner.len > 0)
+          json_emit_break_indent(w, depth + 1u);
+        if (!json_emit_comments_pretty(w, &value->comments->inner))
+          return false;
+        if (w->pretty && value->comments->inner.len > 0)
+          json_emit_break_indent(w, depth);
+      }
+
+      json_emit_byte(w, '}');
+      break;
+
+    default:
+      return false;
+    }
+
+    json_emit_early_comma(w, stack, depth);
+
+    if (w->jsonc && value->comments != null)
+      if (!json_emit_comments_pretty(w, &value->comments->trailing))
+        return false;
+
+    for (;;) {
+      if (depth == 0)
+        return !w->failed;
+
+      json_write_frame_pretty_t *frame = &stack[depth - 1u];
+      const json_value_t *container = frame->container;
+      if (container->type == JSON_ARRAY) {
+        frame->index++;
+        if (frame->index < container->as.array.len) {
+          if (!frame->comma_emitted)
+            json_emit_byte(w, ',');
+          frame->comma_emitted = false;
+          if (w->pretty)
+            json_emit_break_indent(w, depth);
+          value = container->as.array.items[frame->index];
+          break;
+        }
+
+        if (w->jsonc && container->comments != null) {
+          if (w->pretty && container->comments->inner.len > 0)
+            json_emit_break_indent(w, depth);
+          if (!json_emit_comments_pretty(w, &container->comments->inner))
+            return false;
+        }
+
+        if (w->pretty)
+          json_emit_break_indent(w, depth - 1u);
+        json_emit_byte(w, ']');
+        depth--;
+        json_emit_early_comma(w, stack, depth);
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments_pretty(w, &container->comments->trailing))
+            return false;
+      } else {
+        frame->index++;
+        if (frame->index < container->as.object.len) {
+          if (!frame->comma_emitted)
+            json_emit_byte(w, ',');
+          frame->comma_emitted = false;
+          if (w->pretty)
+            json_emit_break_indent(w, depth);
+          if (!json_emit_string(
+                  w, &container->as.object.entries[frame->index].key))
+            return false;
+
+          json_emit_colon(w);
+          value = container->as.object.entries[frame->index].value;
+          break;
+        }
+
+        if (w->jsonc && container->comments != null) {
+          if (w->pretty && container->comments->inner.len > 0)
+            json_emit_break_indent(w, depth);
+          if (!json_emit_comments_pretty(w, &container->comments->inner))
+            return false;
+        }
+
+        if (w->pretty)
+          json_emit_break_indent(w, depth - 1u);
+        json_emit_byte(w, '}');
+        depth--;
+        json_emit_early_comma(w, stack, depth);
+        if (w->jsonc && container->comments != null)
+          if (!json_emit_comments_pretty(w, &container->comments->trailing))
+            return false;
+      }
+    }
+  }
+}
+
+//
+//
+//
+
+/**
  * @brief Parses a JSON or JSONC document into an arena-owned value tree.
  *
  * @pre @c arena and @c src must be valid and cannot be `null`.
@@ -3738,18 +4219,26 @@ static json_value_t *json_parse_impl(arena_t *arena, const string *src,
 //
 
 /**
- * @brief Writes a value tree into a builder with optional JSONC comments.
+ * @brief Writes a compact value tree into a builder with optional comments.
+ *
+ * @details Kept separate from the pretty options path so the compiler can
+ * specialize \ref json_write() and \ref json_write_jsonc() with the comment
+ * flag constant, matching their throughput before pretty support existed.
  *
  * @pre @c builder and @c value must be valid and cannot be `null`.
  *
  * @param builder The builder to append to.
  * @param value The root value to write.
  * @param jsonc Whether to emit attached comments.
+ * @param trailing_newline Whether to append a newline after the root value.
+ * @param newline The line ending for @c trailing_newline.
  *
  * @return `true` on success, or `false` on a write failure.
  */
-static b32 json_write_impl(string_builder_t *builder, const json_value_t *value,
-                           b32 jsonc) {
+static b32 json_write_impl_compact(string_builder_t *builder,
+                                   const json_value_t *value, b32 jsonc,
+                                   b32 trailing_newline,
+                                   json_newline_kind_t newline) {
   htils_assert(builder != null && "Builder cannot be null.");
   htils_assert(value != null && "Value cannot be null.");
 
@@ -3760,10 +4249,73 @@ static b32 json_write_impl(string_builder_t *builder, const json_value_t *value,
       .end = builder->str->base + builder->cap,
       .failed = false,
       .jsonc = jsonc,
+      .trailing_newline = trailing_newline,
+      .newline = newline,
   };
 
   if (!json_write_value(&writer, value) || writer.failed)
     return false;
+
+  if (writer.trailing_newline) {
+    json_emit_newline(&writer);
+    if (writer.failed)
+      return false;
+  }
+
+  builder->str->base = writer.base;
+  builder->str->len = (u64)(writer.cursor - writer.base);
+  builder->cap = (u64)(writer.end - writer.base);
+  return true;
+}
+
+//
+//
+//
+
+/**
+ * @brief Writes a value tree into a builder with explicit options.
+ *
+ * @pre @c builder and @c value must be valid and cannot be `null`; @c options
+ * may be `null` for compact strict JSON.
+ *
+ * @param builder The builder to append to.
+ * @param value The root value to write.
+ * @param options Formatting options, or `null` for compact defaults.
+ *
+ * @return `true` on success, or `false` on a write failure.
+ */
+static b32 json_write_impl(string_builder_t *builder, const json_value_t *value,
+                           const json_write_options_t *options) {
+  htils_assert(builder != null && "Builder cannot be null.");
+  htils_assert(value != null && "Value cannot be null.");
+
+  json_write_options_t defaults = {0};
+  if (options == null)
+    options = &defaults;
+
+  json_writer_t writer = {
+      .arena = builder->arena,
+      .base = builder->str->base,
+      .cursor = builder->str->base + builder->str->len,
+      .end = builder->str->base + builder->cap,
+      .failed = false,
+      .jsonc = options->jsonc,
+      .pretty = options->pretty,
+      .trailing_newline = options->trailing_newline,
+      .indent_width = options->indent_width,
+      .indent_kind = options->indent_kind,
+      .newline = options->newline,
+      .colon_style = options->colon_style,
+  };
+
+  if (!json_write_value_pretty(&writer, value) || writer.failed)
+    return false;
+
+  if (writer.trailing_newline) {
+    json_emit_newline(&writer);
+    if (writer.failed)
+      return false;
+  }
 
   builder->str->base = writer.base;
   builder->str->len = (u64)(writer.cursor - writer.base);
@@ -3795,11 +4347,24 @@ json_value_t *json_parse_jsonc_big(arena_t *arena, const string *src,
 }
 
 b32 json_write(string_builder_t *builder, const json_value_t *value) {
-  return json_write_impl(builder, value, false);
+  return json_write_impl_compact(builder, value, false, false, JSON_NEWLINE_LF);
 }
 
 b32 json_write_jsonc(string_builder_t *builder, const json_value_t *value) {
-  return json_write_impl(builder, value, true);
+  return json_write_impl_compact(builder, value, true, false, JSON_NEWLINE_LF);
+}
+
+b32 json_write_opts(string_builder_t *builder, const json_value_t *value,
+                    const json_write_options_t *options) {
+  json_write_options_t defaults = {0};
+  if (options == null)
+    options = &defaults;
+
+  if (!options->pretty)
+    return json_write_impl_compact(builder, value, options->jsonc,
+                                   options->trailing_newline, options->newline);
+
+  return json_write_impl(builder, value, options);
 }
 
 const json_value_t *json_object_get(const json_value_t *object,
